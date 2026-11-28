@@ -61,6 +61,7 @@ export const DEFAULT_PERMISSIONS = [
   { id: 319, key: 'hr_personnel_action', label: 'Personnel Action', group: 'hr' },
   { id: 320, key: 'hr_offboarding', label: 'Offboarding & Exit Clearance', group: 'hr' },
   { id: 321, key: 'hr_announcement', label: 'Pengumuman Dashboard', group: 'hr' },
+  { id: 322, key: 'hr_commission', label: 'Komisi & Insentif (Affiliate, Reseller, SPV)', group: 'hr' },
 
   // ==================== 4. MSS ====================
   { id: 401, key: 'mss_attendance', label: 'Team Attendance', group: 'mss' },

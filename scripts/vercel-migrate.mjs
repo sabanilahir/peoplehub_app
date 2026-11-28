@@ -29,10 +29,19 @@ try {
 async function bootstrapOffboardingMenusAndRoles() {
   const p = new PrismaClient()
   try {
+    // Ensure MenuItem autoincrement sequence is in sync with existing max(id)
+    await p.$executeRawUnsafe(`SELECT setval(pg_get_serial_sequence('"MenuItem"', 'id'), COALESCE((SELECT MAX(id) FROM "MenuItem"), 1))`).catch(() => {})
+
     await p.permission.upsert({
       where: { key: 'mss_offboarding' },
       update: { name: 'Offboarding Tim (Ajukan Resign & Checklist)', group: 'mss' },
       create: { key: 'mss_offboarding', name: 'Offboarding Tim (Ajukan Resign & Checklist)', group: 'mss' },
+    })
+
+    await p.permission.upsert({
+      where: { key: 'hr_commission' },
+      update: { name: 'Komisi & Insentif (Affiliate, Reseller, SPV)', group: 'hr' },
+      create: { key: 'hr_commission', name: 'Komisi & Insentif (Affiliate, Reseller, SPV)', group: 'hr' },
     })
 
     await p.menuItem.updateMany({
@@ -99,6 +108,37 @@ async function bootstrapOffboardingMenusAndRoles() {
       }
     }
 
+    const hrParent = await p.menuItem.findFirst({ where: { key: 'hr' } })
+    if (hrParent) {
+      const hrRoles = JSON.stringify(['hr', 'hr_officer', 'hr_manager', 'superadmin'])
+      const commParent = await p.menuItem.upsert({
+        where: { key: 'hr-commission' },
+        update: {
+          label: 'Komisi', icon: 'coins', href: '/hr/commission/affiliate',
+          parentId: hrParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 20, active: true,
+        },
+        create: {
+          key: 'hr-commission', label: 'Komisi', icon: 'coins', href: '/hr/commission/affiliate',
+          parentId: hrParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 20, active: true,
+        },
+      })
+      await p.menuItem.upsert({
+        where: { key: 'hr-commission-affiliate' },
+        update: {
+          label: 'Komisi Affiliate', icon: 'coins', href: '/hr/commission/affiliate',
+          parentId: commParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 1, active: true,
+        },
+        create: {
+          key: 'hr-commission-affiliate', label: 'Komisi Affiliate', icon: 'coins', href: '/hr/commission/affiliate',
+          parentId: commParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 1, active: true,
+        },
+      })
+    }
+
     const essKeys = ['ess_profile','ess_clock','ess_calendar','ess_attendance','ess_leave_apply','ess_leave_balance','ess_payslip','ess_overtime','ess_onboarding','ess_offboarding','ess_livestream','ess_performance','ess_pip']
     const mssKeys = ['mss_attendance','mss_leave','mss_performance','mss_talent','mss_approve_overtime','mss_offboarding']
     const workflowKeys = ['workflow_tasks','workflow_my_requests','workflow_history']
@@ -119,7 +159,9 @@ async function bootstrapOffboardingMenusAndRoles() {
       const r = await p.role.findUnique({ where: { name: roleName } })
       if (r) {
         const existing = Array.isArray(r.permissions) ? r.permissions : []
-        const extra = roleName === 'hr_manager' ? ['hr_offboarding', ...mssKeys] : ['hr_offboarding', 'mss_offboarding']
+        const extra = roleName === 'hr_manager'
+          ? ['hr_offboarding', 'hr_commission', ...mssKeys]
+          : ['hr_offboarding', 'hr_commission', 'mss_offboarding']
         const merged = Array.from(new Set([...existing, ...extra]))
         if (merged.length !== existing.length) {
           await p.role.update({ where: { name: roleName }, data: { permissions: merged } })
