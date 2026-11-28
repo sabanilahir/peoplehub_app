@@ -37,23 +37,70 @@ export const LOGO_CONSTRAINTS = {
   acceptedTypes: ["image/png", "image/jpeg", "image/svg+xml", "image/webp"],
 }
 
+const BRANDING_KEYS = ['companyName', 'iconColor', 'footerText', 'topbarLogo', 'loginLogo', 'favicon']
+
+function pickBranding(state) {
+  const out = {}
+  for (const k of BRANDING_KEYS) out[k] = state[k] ?? DEFAULT[k]
+  return out
+}
+
+function saveBrandingToDb(nextState) {
+  if (typeof window === 'undefined') return
+  fetch('/api/sync/branding', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: 'default', value: JSON.stringify(pickBranding(nextState)) }),
+  }).catch((e) => console.warn('[BrandingStore] sync to DB failed:', e))
+}
+
 export const useBrandingStore = create(
   persist(
-    (set) => ({
-      ...DEFAULT,
-      setCompanyName: (v) => set({ companyName: v }),
-      setIconColor: (v) => set({ iconColor: v }),
-      setFooterText: (v) => set({ footerText: v }),
-      setTopbarLogo: (v) => set({ topbarLogo: v }),
-      setLoginLogo: (v) => set({ loginLogo: v }),
-      setFavicon: (v) => set({ favicon: v }),
-      removeTopbarLogo: () => set({ topbarLogo: '/logos/san-logo.png' }),
-      removeLoginLogo: () => set({ loginLogo: '/logos/san-logo.png' }),
-      removeFavicon: () => set({ favicon: null }),
-      reset: () => set(DEFAULT),
-    }),
+    (set, get) => {
+      const updateAndSync = (patch) => {
+        set(patch)
+        saveBrandingToDb(get())
+      }
+
+      return {
+        ...DEFAULT,
+        _dbLoaded: false,
+
+        fetchBranding: async () => {
+          if (typeof window === 'undefined') return
+          try {
+            const res = await fetch('/api/sync/branding', { cache: 'no-store' })
+            if (!res.ok) return
+            const rows = await res.json()
+            const defRow = Array.isArray(rows) ? rows.find((r) => r.key === 'default') : null
+            if (defRow?.value) {
+              const parsed = JSON.parse(defRow.value)
+              if (parsed && typeof parsed === 'object') {
+                set({ ...DEFAULT, ...parsed, _dbLoaded: true })
+                return
+              }
+            }
+            set({ _dbLoaded: true })
+          } catch (e) {
+            console.warn('[BrandingStore] fetchBranding failed:', e)
+          }
+        },
+
+        setCompanyName: (v) => updateAndSync({ companyName: v }),
+        setIconColor: (v) => updateAndSync({ iconColor: v }),
+        setFooterText: (v) => updateAndSync({ footerText: v }),
+        setTopbarLogo: (v) => updateAndSync({ topbarLogo: v }),
+        setLoginLogo: (v) => updateAndSync({ loginLogo: v }),
+        setFavicon: (v) => updateAndSync({ favicon: v }),
+        removeTopbarLogo: () => updateAndSync({ topbarLogo: '/logos/san-logo.png' }),
+        removeLoginLogo: () => updateAndSync({ loginLogo: '/logos/san-logo.png' }),
+        removeFavicon: () => updateAndSync({ favicon: null }),
+        reset: () => updateAndSync({ ...DEFAULT }),
+      }
+    },
     {
       name: "hcm-branding",
+      partialize: (s) => pickBranding(s),
       migrate: (persistedState) => {
         if (persistedState) {
           if (!persistedState.companyName || persistedState.companyName === 'Rans PeopleHub') {
@@ -64,7 +111,6 @@ export const useBrandingStore = create(
               .replace(/Rans PeopleHub/g, 'San PeopleHub')
               .replace(/Â©/g, '©')
           }
-          // Jika logo masih kosong atau merujuk ke logo lama, migrasikan ke san-logo.png
           if (!persistedState.topbarLogo || persistedState.topbarLogo.includes('manusistem') || persistedState.topbarLogo.includes('Rans')) {
             persistedState.topbarLogo = '/logos/san-logo.png'
           }
@@ -78,3 +124,8 @@ export const useBrandingStore = create(
     }
   )
 )
+
+// Auto-hydrate branding from PostgreSQL on browser load (works on /login and all pages)
+if (typeof window !== 'undefined') {
+  useBrandingStore.getState().fetchBranding()
+}
