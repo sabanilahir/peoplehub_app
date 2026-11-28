@@ -1,8 +1,9 @@
-// Runs `prisma migrate deploy` during the build when a database is configured,
-// so tables are created automatically on Vercel deploys. It never fails the
-// build: with no DATABASE_URL (or a migration error) it logs and continues, and
-// the app falls back to the bundled JSON seed at runtime.
+// Runs `prisma migrate deploy`, `prisma db push --skip-generate`, and an
+// idempotent menu/role bootstrap during `npm run build` when DATABASE_URL is
+// configured — so Vercel/server deploys stay in sync without manual scripts.
+// Never fails the build if DATABASE_URL is absent or unreachable.
 import { execSync } from 'node:child_process'
+import { PrismaClient } from '@prisma/client'
 
 if (!process.env.DATABASE_URL) {
   console.log('[db] No DATABASE_URL set — skipping migrations (app uses local seed data).')
@@ -11,9 +12,101 @@ if (!process.env.DATABASE_URL) {
 
 try {
   console.log('[db] Applying migrations (prisma migrate deploy)…')
-  execSync('prisma migrate deploy', { stdio: 'inherit' })
+  execSync('npx prisma migrate deploy', { stdio: 'inherit' })
   console.log('[db] Migrations applied.')
 } catch (e) {
-  console.warn('[db] migrate deploy failed — continuing build. Error:', e?.message || e)
+  console.warn('[db] migrate deploy skipped/failed — continuing:', e?.message || e)
 }
+
+try {
+  console.log('[db] Syncing schema (prisma db push --skip-generate)…')
+  execSync('npx prisma db push --skip-generate', { stdio: 'inherit' })
+  console.log('[db] Schema synced.')
+} catch (e) {
+  console.warn('[db] db push failed — continuing:', e?.message || e)
+}
+
+async function bootstrapOffboardingMenusAndRoles() {
+  const p = new PrismaClient()
+  try {
+    await p.permission.upsert({
+      where: { key: 'mss_offboarding' },
+      update: { name: 'Offboarding Tim (Ajukan Resign & Checklist)', group: 'mss' },
+      create: { key: 'mss_offboarding', name: 'Offboarding Tim (Ajukan Resign & Checklist)', group: 'mss' },
+    })
+
+    await p.menuItem.updateMany({
+      where: { key: 'mss' },
+      data: { roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']) },
+    })
+    const mssParent = await p.menuItem.findFirst({ where: { key: 'mss' } })
+    if (mssParent) {
+      await p.menuItem.upsert({
+        where: { key: 'mss-offboarding' },
+        update: {
+          label: 'Ajukan Resign', icon: 'userMinus', href: '/mss/offboarding',
+          parentId: mssParent.id,
+          roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']), order: 6, active: true,
+        },
+        create: {
+          key: 'mss-offboarding', label: 'Ajukan Resign', icon: 'userMinus', href: '/mss/offboarding',
+          parentId: mssParent.id,
+          roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']), order: 6, active: true,
+        },
+      })
+      await p.menuItem.upsert({
+        where: { key: 'mss-offboarding-checklist' },
+        update: {
+          label: 'Offboarding Checklist', icon: 'listChecks', href: '/mss/offboarding-checklist',
+          parentId: mssParent.id,
+          roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']), order: 7, active: true,
+        },
+        create: {
+          key: 'mss-offboarding-checklist', label: 'Offboarding Checklist', icon: 'listChecks', href: '/mss/offboarding-checklist',
+          parentId: mssParent.id,
+          roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']), order: 7, active: true,
+        },
+      })
+    }
+
+    const essKeys = ['ess_profile','ess_clock','ess_calendar','ess_attendance','ess_leave_apply','ess_leave_balance','ess_payslip','ess_overtime','ess_onboarding','ess_offboarding','ess_livestream','ess_performance','ess_pip']
+    const mssKeys = ['mss_attendance','mss_leave','mss_performance','mss_talent','mss_approve_overtime','mss_offboarding']
+    const workflowKeys = ['workflow_tasks','workflow_my_requests','workflow_history']
+    const mgrPerms = ['dashboard_view', ...essKeys, ...mssKeys, ...workflowKeys]
+
+    for (const roleName of ['manager', 'supervisor']) {
+      const r = await p.role.findUnique({ where: { name: roleName } })
+      if (r) {
+        const existing = Array.isArray(r.permissions) ? r.permissions : []
+        const merged = Array.from(new Set([...existing, ...mgrPerms]))
+        if (merged.length !== existing.length) {
+          await p.role.update({ where: { name: roleName }, data: { permissions: merged } })
+        }
+      }
+    }
+
+    for (const roleName of ['hr_officer', 'hr_manager']) {
+      const r = await p.role.findUnique({ where: { name: roleName } })
+      if (r) {
+        const existing = Array.isArray(r.permissions) ? r.permissions : []
+        const extra = roleName === 'hr_manager' ? ['hr_offboarding', ...mssKeys] : ['hr_offboarding', 'mss_offboarding']
+        const merged = Array.from(new Set([...existing, ...extra]))
+        if (merged.length !== existing.length) {
+          await p.role.update({ where: { name: roleName }, data: { permissions: merged } })
+        }
+      }
+    }
+    console.log('[db] Offboarding menus & role permissions synced.')
+  } catch (e) {
+    console.warn('[db] Bootstrap warning:', e?.message || e)
+  } finally {
+    await p.$disconnect()
+  }
+}
+
+await bootstrapOffboardingMenusAndRoles()
 process.exit(0)
