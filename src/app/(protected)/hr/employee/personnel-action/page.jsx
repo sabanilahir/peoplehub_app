@@ -106,6 +106,36 @@ export default function PersonnelActionIndex() {
           </div>
           <span className='text-indigo-600 text-sm font-semibold whitespace-nowrap'>{t('Kelola', 'Manage')} →</span>
         </Link>
+
+        <Link href='/hr/employee/personnel-action/offboarding-auto-assign'
+          className='flex items-center gap-4 bg-white rounded-2xl border-2 border-amber-200 hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-5 group'>
+          <span className='p-3 bg-amber-50 text-amber-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
+            <Icon e='zap' size={24} />
+          </span>
+          <div className='flex-1 min-w-0'>
+            <div className='flex items-center gap-2'>
+              <p className='font-bold text-gray-900'>{t('Template & Auto Assign', 'Template & Auto Assign')}</p>
+              <span className='text-[10px] bg-amber-100 text-amber-700 font-bold px-1.5 py-0.5 rounded'>Rules</span>
+            </div>
+            <p className='text-xs text-gray-500 mt-1 line-clamp-2'>{t('Atur template checklist offboarding dan aturan distribusi otomatis saat resign disetujui.', 'Configure offboarding checklist templates and auto-assign rules on approval.')}</p>
+          </div>
+          <span className='text-amber-600 text-sm font-semibold whitespace-nowrap'>{t('Atur', 'Setup')} →</span>
+        </Link>
+
+        <Link href='/hr/employee/personnel-action/offboarding-notify'
+          className='flex items-center gap-4 bg-white rounded-2xl border-2 border-teal-200 hover:border-teal-400 shadow-sm hover:shadow-md transition-all p-5 group'>
+          <span className='p-3 bg-teal-50 text-teal-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
+            <Icon e='bell' size={24} />
+          </span>
+          <div className='flex-1 min-w-0'>
+            <div className='flex items-center gap-2'>
+              <p className='font-bold text-gray-900'>{t('Departments to Notify', 'Departments to Notify')}</p>
+              <span className='text-[10px] bg-teal-100 text-teal-700 font-bold px-1.5 py-0.5 rounded'>GA / IT / FIN</span>
+            </div>
+            <p className='text-xs text-gray-500 mt-1 line-clamp-2'>{t('Kirim notifikasi offboarding ke GA, IT, Remuneration, dan Finance (H-7 LWD).', 'Send offboarding notifications to GA, IT, Remuneration, and Finance (LWD -7d).')}</p>
+          </div>
+          <span className='text-teal-600 text-sm font-semibold whitespace-nowrap'>{t('Kirim', 'Notify')} →</span>
+        </Link>
       </div>
 
       {/* Recent activity */}
