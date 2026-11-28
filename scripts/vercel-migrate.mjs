@@ -73,6 +73,32 @@ async function bootstrapOffboardingMenusAndRoles() {
       })
     }
 
+    const hrOffParent = await p.menuItem.findFirst({ where: { key: 'hr-offboarding' } })
+    if (hrOffParent) {
+      const hrRoles = JSON.stringify(['hr', 'hr_officer', 'hr_manager', 'superadmin'])
+      const hrChildren = [
+        { key: 'hr-offboarding-overview', label: 'Monitor & Persetujuan', icon: 'gauge', href: '/hr/employee/personnel-action/offboarding-overview', order: 1 },
+        { key: 'hr-offboarding-checklist', label: 'Offboarding Checklist', icon: 'checkCircle', href: '/hr/employee/personnel-action/offboarding-checklist', order: 2 },
+        { key: 'hr-offboarding-auto-assign', label: 'Template & Auto Assign', icon: 'zap', href: '/hr/employee/personnel-action/offboarding-auto-assign', order: 3 },
+        { key: 'hr-offboarding-notify', label: 'Departments to Notify', icon: 'bell', href: '/hr/employee/personnel-action/offboarding-notify', order: 4 },
+      ]
+      for (const ch of hrChildren) {
+        await p.menuItem.upsert({
+          where: { key: ch.key },
+          update: {
+            label: ch.label, icon: ch.icon, href: ch.href,
+            parentId: hrOffParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+            order: ch.order, active: true,
+          },
+          create: {
+            key: ch.key, label: ch.label, icon: ch.icon, href: ch.href,
+            parentId: hrOffParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+            order: ch.order, active: true,
+          },
+        })
+      }
+    }
+
     const essKeys = ['ess_profile','ess_clock','ess_calendar','ess_attendance','ess_leave_apply','ess_leave_balance','ess_payslip','ess_overtime','ess_onboarding','ess_offboarding','ess_livestream','ess_performance','ess_pip']
     const mssKeys = ['mss_attendance','mss_leave','mss_performance','mss_talent','mss_approve_overtime','mss_offboarding']
     const workflowKeys = ['workflow_tasks','workflow_my_requests','workflow_history']
@@ -89,7 +115,7 @@ async function bootstrapOffboardingMenusAndRoles() {
       }
     }
 
-    for (const roleName of ['hr_officer', 'hr_manager']) {
+    for (const roleName of ['hr', 'hr_officer', 'hr_manager']) {
       const r = await p.role.findUnique({ where: { name: roleName } })
       if (r) {
         const existing = Array.isArray(r.permissions) ? r.permissions : []
