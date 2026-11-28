@@ -73,9 +73,9 @@ export default function PersonnelActionIndex() {
             const submittedCount = pas.filter(p => p.action === a.key && p.status === 'Submitted').length
             return (
               <Link key={a.key} href={`/hr/employee/personnel-action/${a.href}`}
-                className='bg-white rounded-2xl border border-gray-100 hover:border-red-300 shadow-sm hover:shadow-md transition-all p-6 flex flex-col gap-4 group'>
+                className='bg-white rounded-2xl border border-gray-100 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all p-6 flex flex-col gap-4 group'>
                 <div className='flex items-start justify-between'>
-                  <div className='w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center group-hover:scale-105 transition-transform'>
+                  <div className='w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform'>
                     <Icon e={a.key === 'Terminate' ? 'userMinus' : 'calendar'} size={22} />
                   </div>
                   <div className='flex items-center gap-1.5'>
@@ -89,7 +89,7 @@ export default function PersonnelActionIndex() {
                 </div>
                 <div className='flex items-center justify-between mt-auto pt-3 border-t border-gray-100'>
                   <p className='text-2xl font-bold text-gray-900'>{count} <span className='text-sm font-normal text-gray-400'>PA</span></p>
-                  <span className='text-xs font-semibold text-gray-500 group-hover:text-red-600 flex items-center gap-1 transition-colors'>
+                  <span className='text-xs font-semibold text-gray-500 group-hover:text-emerald-600 flex items-center gap-1 transition-colors'>
                     {t('Kelola', 'Manage')} →
                   </span>
                 </div>
@@ -101,63 +101,63 @@ export default function PersonnelActionIndex() {
         {/* Offboarding quick shortcuts */}
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
           <Link href='/hr/employee/personnel-action/offboarding-overview?tab=monitor'
-            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-red-300 shadow-sm hover:shadow-md transition-all p-5 group'>
-            <span className='p-3 bg-red-50 text-red-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
+            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all p-5 group'>
+            <span className='p-3 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
               <Icon e='userMinus' size={22} />
             </span>
             <div className='flex-1 min-w-0'>
               <div className='flex items-center gap-2'>
                 <p className='font-bold text-gray-900 text-sm'>{t('Offboarding Monitor & Exit Clearance', 'Offboarding Monitor & Exit Clearance')}</p>
-                <span className='text-[10px] bg-red-50 text-red-700 font-bold px-1.5 py-0.5 rounded'>HR / GA</span>
+                <span className='text-[10px] bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded'>HR / GA</span>
               </div>
               <p className='text-xs text-gray-500 mt-1 line-clamp-2'>{t('Pantau progres clearance karyawan keluar, pengembalian aset, dan terbitkan Paklaring / Surat Pengalaman Kerja.', 'Monitor employee exit clearance, asset returns, and issue experience certificates.')}</p>
             </div>
-            <span className='text-red-600 text-xs font-semibold whitespace-nowrap'>{t('Pantau', 'Monitor')} →</span>
+            <span className='text-emerald-600 text-xs font-semibold whitespace-nowrap'>{t('Pantau', 'Monitor')} →</span>
           </Link>
 
           <Link href='/hr/employee/personnel-action/offboarding-checklist'
-            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-red-300 shadow-sm hover:shadow-md transition-all p-5 group'>
-            <span className='p-3 bg-gray-100 text-gray-700 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
+            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all p-5 group'>
+            <span className='p-3 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
               <Icon e='clipboardList' size={22} />
             </span>
             <div className='flex-1 min-w-0'>
               <div className='flex items-center gap-2'>
                 <p className='font-bold text-gray-900 text-sm'>{t('Master Offboarding Checklist', 'Master Offboarding Checklist')}</p>
-                <span className='text-[10px] bg-gray-100 text-gray-700 font-bold px-1.5 py-0.5 rounded'>Config</span>
+                <span className='text-[10px] bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded'>Config</span>
               </div>
               <p className='text-xs text-gray-500 mt-1 line-clamp-2'>{t('Kelola daftar butir checklist serah terima departemen HR, IT, GA, dan Finance.', 'Manage checklist items for HR, IT, GA, and Finance departments.')}</p>
             </div>
-            <span className='text-gray-700 group-hover:text-red-600 text-xs font-semibold whitespace-nowrap'>{t('Kelola', 'Manage')} →</span>
+            <span className='text-emerald-600 text-xs font-semibold whitespace-nowrap'>{t('Kelola', 'Manage')} →</span>
           </Link>
 
           <Link href='/hr/employee/personnel-action/offboarding-auto-assign'
-            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-red-300 shadow-sm hover:shadow-md transition-all p-5 group'>
-            <span className='p-3 bg-amber-50 text-amber-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
+            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all p-5 group'>
+            <span className='p-3 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
               <Icon e='zap' size={22} />
             </span>
             <div className='flex-1 min-w-0'>
               <div className='flex items-center gap-2'>
                 <p className='font-bold text-gray-900 text-sm'>{t('Template & Auto Assign', 'Template & Auto Assign')}</p>
-                <span className='text-[10px] bg-amber-50 text-amber-700 font-bold px-1.5 py-0.5 rounded'>Rules</span>
+                <span className='text-[10px] bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded'>Rules</span>
               </div>
               <p className='text-xs text-gray-500 mt-1 line-clamp-2'>{t('Atur template checklist offboarding dan aturan distribusi otomatis saat resign disetujui.', 'Configure offboarding checklist templates and auto-assign rules on approval.')}</p>
             </div>
-            <span className='text-amber-600 text-xs font-semibold whitespace-nowrap'>{t('Atur', 'Setup')} →</span>
+            <span className='text-emerald-600 text-xs font-semibold whitespace-nowrap'>{t('Atur', 'Setup')} →</span>
           </Link>
 
           <Link href='/hr/employee/personnel-action/offboarding-notify'
-            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-red-300 shadow-sm hover:shadow-md transition-all p-5 group'>
-            <span className='p-3 bg-teal-50 text-teal-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
+            className='flex items-center gap-4 bg-white rounded-2xl border border-gray-100 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all p-5 group'>
+            <span className='p-3 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-105 transition-transform flex items-center justify-center'>
               <Icon e='bell' size={22} />
             </span>
             <div className='flex-1 min-w-0'>
               <div className='flex items-center gap-2'>
                 <p className='font-bold text-gray-900 text-sm'>{t('Departments to Notify', 'Departments to Notify')}</p>
-                <span className='text-[10px] bg-teal-50 text-teal-700 font-bold px-1.5 py-0.5 rounded'>GA / IT / FIN</span>
+                <span className='text-[10px] bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded'>GA / IT / FIN</span>
               </div>
               <p className='text-xs text-gray-500 mt-1 line-clamp-2'>{t('Kirim notifikasi offboarding ke GA, IT, Remuneration, dan Finance (H-7 LWD).', 'Send offboarding notifications to GA, IT, Remuneration, and Finance (LWD -7d).')}</p>
             </div>
-            <span className='text-teal-600 text-xs font-semibold whitespace-nowrap'>{t('Kirim', 'Notify')} →</span>
+            <span className='text-emerald-600 text-xs font-semibold whitespace-nowrap'>{t('Kirim', 'Notify')} →</span>
           </Link>
         </div>
 
@@ -186,7 +186,7 @@ export default function PersonnelActionIndex() {
                     <tr key={pa.id} className='hover:bg-gray-50/50'>
                       <td className='px-4 py-3'>
                         <Link href={`/hr/employee/personnel-action/${act?.href || ''}`}
-                          className='font-mono text-xs font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded hover:bg-red-100 transition-colors'>
+                          className='font-mono text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded hover:bg-emerald-100 transition-colors'>
                           {pa.paNumber}
                         </Link>
                       </td>
