@@ -135,7 +135,7 @@ export default function OffboardingApproval() {
 
   return (
     <div className='min-h-screen bg-gray-50'>
-      <div className='max-w-6xl mx-auto px-6 py-8'>
+      <div className='w-full px-6 py-6'>
 
         {/* Header */}
         <div className='flex flex-wrap items-center justify-between gap-4'>

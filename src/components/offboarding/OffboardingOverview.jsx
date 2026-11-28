@@ -54,7 +54,7 @@ function OffboardingContent({ initialTab = 'approval' }) {
 
   return (
     <div className='min-h-screen bg-gray-50'>
-      <div className='max-w-6xl mx-auto px-6 pt-8'>
+      <div className='w-full px-6 pt-6'>
         <div className='inline-flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1 shadow-sm'>
           {tabs.map(x => (
             <button key={x.id} onClick={() => handleTabChange(x.id)}
