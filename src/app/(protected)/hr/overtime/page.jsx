@@ -773,7 +773,7 @@ export default function OvertimeManagementPage() {
                     : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
-                🎨 Alur Flowable BPMN 2.0
+                ✅ Detail Approval
               </button>
             </div>
 
@@ -893,12 +893,69 @@ export default function OvertimeManagementPage() {
               )}
 
               {activeModalTab === 'bpmn' && (
-                <div className="space-y-3">
-                  <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-[11px]">
-                    <strong>Flowable BPMN 2.0 Live Viewer:</strong> Diagram alur persetujuan proses lembur. Node aktif dan riwayat persetujuan direkam otomatis di BPMN Engine.
+                <div className="space-y-4 text-xs">
+                  <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] text-gray-500">Status Persetujuan Saat Ini</p>
+                      <div className="mt-1">{getStatusBadge(selectedRecord.status)}</div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] text-gray-500">Terakhir Diperbarui</p>
+                      <p className="font-semibold text-gray-800 mt-0.5">{fmtDateTime(selectedRecord.updatedAt || selectedRecord.createdAt)}</p>
+                    </div>
                   </div>
-                  <div className="border border-gray-200 rounded-xl overflow-hidden bg-white">
-                    <BpmnViewerComponent xml={OVERTIME_REQUEST_BPMN_XML} height="340px" />
+
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40">
+                      <div className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">1</div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-bold text-gray-900">Pengajuan Lembur Karyawan</p>
+                          <span className="text-[11px] text-gray-500">{fmtDateTime(selectedRecord.createdAt)}</span>
+                        </div>
+                        <p className="text-gray-600 mt-0.5">
+                          Diajukan oleh <span className="font-semibold text-gray-900">{selectedRecord.employee?.name || '—'}</span> ({selectedRecord.employee?.nik || '—'})
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className={`flex items-start gap-3 p-3.5 rounded-xl border ${
+                      selectedRecord.status === 'Approved'
+                        ? 'border-emerald-200 bg-emerald-50/40'
+                        : selectedRecord.status === 'Rejected'
+                        ? 'border-rose-200 bg-rose-50/40'
+                        : 'border-amber-200 bg-amber-50/40'
+                    }`}>
+                      <div className={`w-7 h-7 rounded-full text-white flex items-center justify-center font-bold shrink-0 ${
+                        selectedRecord.status === 'Approved'
+                          ? 'bg-emerald-600'
+                          : selectedRecord.status === 'Rejected'
+                          ? 'bg-rose-600'
+                          : 'bg-amber-500'
+                      }`}>2</div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-bold text-gray-900">Persetujuan Atasan / HR</p>
+                          <span className="text-[11px] text-gray-500">
+                            {selectedRecord.status === 'Pending' ? 'Menunggu tindakan' : fmtDateTime(selectedRecord.approvedAt || selectedRecord.updatedAt)}
+                          </span>
+                        </div>
+                        <p className="text-gray-600 mt-0.5">
+                          {selectedRecord.status === 'Approved' ? (
+                            <>Disetujui oleh <span className="font-semibold text-gray-900">{selectedRecord.approvedBy?.name || 'Approver'}</span></>
+                          ) : selectedRecord.status === 'Rejected' ? (
+                            <>Ditolak oleh <span className="font-semibold text-gray-900">{selectedRecord.approvedBy?.name || 'Approver'}</span></>
+                          ) : (
+                            <>Menunggu persetujuan dari atasan / HR</>
+                          )}
+                        </p>
+                        {selectedRecord.rejectReason && (
+                          <div className="mt-2 p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700">
+                            <strong>Alasan Penolakan:</strong> {selectedRecord.rejectReason}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
