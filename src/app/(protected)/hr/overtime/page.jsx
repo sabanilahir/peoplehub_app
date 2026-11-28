@@ -8,6 +8,7 @@ import Icon from '@/components/ui/Icon'
 import { useAuthStore } from '@/store/authStore'
 import { useEmployeeStore } from '@/store/employeeStore'
 import { useStructureStore } from '@/store/structureStore'
+import { usePermissionStore } from '@/store/permissionStore'
 import { useT } from '@/store/languageStore'
 import { OVERTIME_REQUEST_BPMN_XML } from '@/lib/flowable/definitions/overtimeRequestBpmn'
 
@@ -55,6 +56,14 @@ export default function OvertimeManagementPage() {
   const { currentUser } = useAuthStore()
   const { employees } = useEmployeeStore()
   const { departments } = useStructureStore()
+  const { hasPermission } = usePermissionStore()
+
+  const role = currentUser?.role || 'employee'
+  const isSuperadmin = role === 'superadmin'
+  const canPayroll =
+    isSuperadmin ||
+    hasPermission(role, 'hr_payroll') ||
+    hasPermission(role, 'hr_payroll_ho_calculator')
 
   // ── State Data ──
   const [records, setRecords] = useState([])
@@ -348,7 +357,7 @@ export default function OvertimeManagementPage() {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-6 w-full space-y-6">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -381,18 +390,22 @@ export default function OvertimeManagementPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/hr/payroll/ho-calculator"
-            className="px-3.5 py-2 bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
-          >
-            <span>🧮</span> Kalkulator HO
-          </Link>
-          <Link
-            href="/sysadmin/workflow/designer?id=4"
-            className="px-3.5 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
-          >
-            <span>🎨</span> BPMN Designer
-          </Link>
+          {canPayroll && (
+            <Link
+              href="/hr/payroll/ho-calculator"
+              className="px-3.5 py-2 bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+            >
+              <span>🧮</span> Kalkulator HO
+            </Link>
+          )}
+          {isSuperadmin && (
+            <Link
+              href="/sysadmin/workflow/designer?id=4"
+              className="px-3.5 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+            >
+              <span>🎨</span> BPMN Designer
+            </Link>
+          )}
           <button
             onClick={handleExportExcel}
             className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-xs"
@@ -667,7 +680,7 @@ export default function OvertimeManagementPage() {
                           }}
                           className="px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1"
                         >
-                          <span>🔍</span> Detail &amp; BPMN
+                          <span>🔍</span> {isSuperadmin ? 'Detail & BPMN' : 'Detail'}
                         </button>
                       </td>
                     </tr>
@@ -860,20 +873,22 @@ export default function OvertimeManagementPage() {
                     </div>
                   </div>
 
-                  <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl text-purple-900 flex items-center justify-between">
-                    <div>
-                      <p className="font-bold">Sinkronisasi Modul Payroll HO &amp; Odoo:</p>
-                      <p className="text-[11px] text-purple-700">
-                        Upah lembur ini otomatis diagregasikan ke baris tunjangan lembur pada Kalkulator Payroll HO saat cut-off bulanan.
-                      </p>
+                  {canPayroll && (
+                    <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl text-purple-900 flex items-center justify-between">
+                      <div>
+                        <p className="font-bold">Sinkronisasi Modul Payroll HO &amp; Odoo:</p>
+                        <p className="text-[11px] text-purple-700">
+                          Upah lembur ini otomatis diagregasikan ke baris tunjangan lembur pada Kalkulator Payroll HO saat cut-off bulanan.
+                        </p>
+                      </div>
+                      <Link
+                        href="/hr/payroll/ho-calculator"
+                        className="px-3 py-1.5 bg-purple-600 text-white rounded-lg font-bold hover:bg-purple-700 shrink-0 transition"
+                      >
+                        Buka Kalkulator HO
+                      </Link>
                     </div>
-                    <Link
-                      href="/hr/payroll/ho-calculator"
-                      className="px-3 py-1.5 bg-purple-600 text-white rounded-lg font-bold hover:bg-purple-700 shrink-0 transition"
-                    >
-                      Buka Kalkulator HO
-                    </Link>
-                  </div>
+                  )}
                 </div>
               )}
 
