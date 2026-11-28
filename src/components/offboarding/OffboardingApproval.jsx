@@ -6,8 +6,10 @@ import { useEmployeeStore }  from '@/store/employeeStore'
 import { useStructureStore } from '@/store/structureStore'
 import { usePersonnelActionStore, PA_STATUS_COLOR, PA_TO_HIST } from '@/store/personnelActionStore'
 import { useOffboardingChecklistStore } from '@/store/offboardingChecklistStore'
+import { useOffboardingNotifyStore } from '@/store/offboardingNotifyStore'
+import { useOffboardingTemplateStore } from '@/store/offboardingTemplateStore'
 import { useT } from '@/store/languageStore'
-import { todayStr, fmtDate, daysBetween, lwdOf, clearanceProgress } from '@/lib/offboarding'
+import { todayStr, addDays, fmtDate, daysBetween, lwdOf, clearanceProgress } from '@/lib/offboarding'
 import { autoAssignOffboardingForEmployee } from '@/lib/offboardingAutoAssign'
 import { HR_ROLES as HR_MENU_ROLES } from '@/constants/roles'
 import RecordResignModal from '@/components/offboarding/RecordResignModal'
@@ -37,12 +39,16 @@ export default function OffboardingApproval() {
   const { employees = [], updateEmployee, addHistory } = useEmployeeStore()
   const { departments = [], positions = [] } = useStructureStore()
   const { pas = [], updatePA, deletePA } = usePersonnelActionStore()
-  const { items = [] } = useOffboardingChecklistStore()
+  const { items = [], applyTemplateToEmployee } = useOffboardingChecklistStore()
+  const { markAllSent } = useOffboardingNotifyStore()
+  const { templates = [] } = useOffboardingTemplateStore()
 
   const isHR = HR_ROLES.includes(currentUser?.role)
 
   const [selected, setSelected] = useState(null)   // PA in detail modal
   const [rejectNote, setRejectNote] = useState('')
+  const [autoNotifyDepts, setAutoNotifyDepts] = useState(true)
+  const [fallbackTplId, setFallbackTplId] = useState('')
   const [confirmApply, setConfirmApply] = useState(null)  // PA pending finalize
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -69,17 +75,29 @@ export default function OffboardingApproval() {
 
   const approve = (pa) => {
     updatePA(pa.id, { status: 'Approved', approvedByName: currentUser?.name || 'HR', approvedAt: todayStr() })
-    // Rule-based auto-assign (see Auto Assign Offboarding page): if the employee
-    // matches an active rule, the fixed template is distributed automatically so
-    // HR skips the manual step. If no rule matches, the checklist stays empty and
-    // HR picks & distributes a template themselves — the message says which path
-    // was taken so it is never ambiguous which template (if any) was applied.
     const emp = empById(pa.employeeId)
     const approvedPa = { ...pa, status: 'Approved' }
-    const res = autoAssignOffboardingForEmployee(emp, [approvedPa, ...(pas || [])])
+    let res = autoAssignOffboardingForEmployee(emp, [approvedPa, ...(pas || [])])
+
+    // Fallback: if no auto-assign rule matched, apply selected/default template
+    if (!res.assigned && res.reason === 'no-rule') {
+      const chosenTpl = (templates || []).find(tp => String(tp.id) === String(fallbackTplId)) || templates[0]
+      if (chosenTpl?.activities?.length) {
+        applyTemplateToEmployee(pa.employeeId, chosenTpl.activities, lwdOf(pa), {
+          replace: true, templateId: chosenTpl.id, templateName: chosenTpl.name,
+        })
+        res = { assigned: true, templateName: chosenTpl.name, ruleName: 'Default' }
+      }
+    }
+
+    if (autoNotifyDepts) {
+      const lwd = lwdOf(pa)
+      markAllSent(pa.employeeId, ['GA', 'IT', 'REM', 'FIN'], lwd ? addDays(lwd, -7) : todayStr())
+    }
+
     flash(res.assigned
-      ? t(`Pengajuan disetujui. Checklist "${res.templateName}" otomatis didistribusikan${res.ruleName ? ` (rule: ${res.ruleName})` : ''}.`, `Request approved. Checklist "${res.templateName}" auto-distributed${res.ruleName ? ` (rule: ${res.ruleName})` : ''}.`)
-      : t('Pengajuan disetujui. Tidak ada rule yang cocok — pilih & sebarkan template checklist untuk karyawan ini.', 'Request approved. No rule matched — choose and distribute a checklist template for this employee.'))
+      ? t(`Pengajuan disetujui. Checklist "${res.templateName}" didistribusikan${autoNotifyDepts ? ' & notifikasi 4 departemen terkirim' : ''}.`, `Request approved. Checklist "${res.templateName}" distributed${autoNotifyDepts ? ' & 4 dept notifications sent' : ''}.`)
+      : t('Pengajuan disetujui. Tidak ada template checklist yang tersedia.', 'Request approved. No checklist template available.'))
     setSelected(null)
   }
   const reject = (pa) => {
@@ -329,6 +347,23 @@ export default function OffboardingApproval() {
                   <div className='bg-red-50 rounded-xl px-4 py-3'>
                     <p className='text-xs font-semibold text-red-400 mb-1'>{t('Alasan Penolakan', 'Rejection Reason')}</p>
                     <p className='text-sm text-red-600'>{selected.rejectNote}</p>
+                  </div>
+                )}
+                {['Draft', 'Submitted'].includes(selected.status) && (
+                  <div className='bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-2.5'>
+                    <label className='flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer'>
+                      <input type='checkbox' checked={autoNotifyDepts} onChange={e => setAutoNotifyDepts(e.target.checked)} className='rounded border-gray-300 text-red-600 focus:ring-red-500' />
+                      {t('Otomatis kirim notifikasi ke GA, IT, REM, & Finance saat disetujui', 'Auto-notify GA, IT, REM, & Finance on approval')}
+                    </label>
+                    {templates.length > 0 && (
+                      <div>
+                        <p className='text-[11px] text-gray-500 mb-1'>{t('Template checklist fallback (jika tidak ada rule auto-assign yang cocok):', 'Fallback checklist template (if no auto-assign rule matches):')}</p>
+                        <select value={fallbackTplId || String(templates[0]?.id || '')} onChange={e => setFallbackTplId(e.target.value)}
+                          className='w-full px-3 py-1.5 border border-gray-200 rounded-lg text-xs bg-white outline-none focus:border-red-400'>
+                          {templates.map(tp => <option key={tp.id} value={String(tp.id)}>{tp.name}</option>)}
+                        </select>
+                      </div>
+                    )}
                   </div>
                 )}
                 {selected.status === 'Submitted' && (

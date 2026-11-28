@@ -7,6 +7,7 @@ import { useStructureStore } from '@/store/structureStore'
 import { usePersonnelActionStore } from '@/store/personnelActionStore'
 import { useOffboardingChecklistStore, OFFBOARDING_STATUSES } from '@/store/offboardingChecklistStore'
 import { useT } from '@/store/languageStore'
+import { todayStr, daysBetween, REASON_CATEGORIES, NOTICE_PERIOD_DAYS } from '@/lib/offboarding'
 
 // ─── Inline line icons ──────────────────────────────────────────────────────
 const svg = (children, size = 15) => (props) => (
@@ -41,8 +42,11 @@ export default function OffboardingTracker() {
   const { currentUser } = useAuthStore()
   const { employees = [] } = useEmployeeStore()
   const { departments = [], positions = [], companies = [] } = useStructureStore()
-  const { pas = [] } = usePersonnelActionStore()
+  const { pas = [], addPA, nextNumber } = usePersonnelActionStore()
   const { items = [], updateActivity } = useOffboardingChecklistStore()
+  const [resignOpen, setResignOpen] = useState(false)
+  const [resignForm, setResignForm] = useState({ noticeDate: todayStr(), lastWorkingDay: '', reasonCategory: 'Better Opportunity', note: '', resignLetter: '' })
+  const [resignErr, setResignErr] = useState('')
 
   // ESS (Employee Self Service): always locked to the signed-in employee — no
   // cross-employee picker here, whatever the role. Managers/HR track other
@@ -129,10 +133,109 @@ export default function OffboardingTracker() {
               {st === 'Submitted' && <p className='text-xs mt-1'>{t('Checklist offboarding akan muncul di sini setelah disetujui.', 'Your offboarding checklist will appear here once approved.')}</p>}
             </div>
           ) : (
-            <div className='mt-6 bg-amber-50 border border-amber-100 rounded-2xl px-5 py-4 text-sm text-amber-700'>
-              {isPrivileged
-                ? t('Belum ada karyawan dengan pengajuan resign yang disetujui HR.', 'No employees with an HR-approved resignation yet.')
-                : t('Anda tidak memiliki proses offboarding yang aktif.', 'You have no active offboarding process.')}
+            <div className='mt-6 space-y-4'>
+              <div className='bg-amber-50 border border-amber-100 rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-700'>
+                <span>{t('Anda tidak memiliki proses offboarding yang aktif.', 'You have no active offboarding process.')}</span>
+                {selfEmp && selfEmp.status !== 'Inactive' && !resignOpen && (
+                  <button
+                    onClick={() => setResignOpen(true)}
+                    className='px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 shadow-xs transition'
+                  >
+                    {t('Ajukan Resign (Self-Service)', 'Submit Resignation (Self-Service)')}
+                  </button>
+                )}
+              </div>
+
+              {resignOpen && selfEmp && (
+                <div className='bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4'>
+                  <div className='flex items-center justify-between'>
+                    <div>
+                      <h2 className='text-base font-bold text-gray-900'>{t('Form Pengajuan Resign Mandiri', 'Self-Service Resignation Form')}</h2>
+                      <p className='text-xs text-gray-500 mt-0.5'>{t('Pengajuan akan diteruskan ke HR untuk persetujuan.', 'Your request will be submitted to HR for approval.')}</p>
+                    </div>
+                    <button onClick={() => setResignOpen(false)} className='text-xs text-gray-500 hover:text-gray-800'>{t('Batal', 'Cancel')}</button>
+                  </div>
+
+                  <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+                    <div>
+                      <label className='block text-xs font-semibold text-gray-700 mb-1'>Notice Date</label>
+                      <input type='date' value={resignForm.noticeDate} onChange={e => setResignForm(f => ({ ...f, noticeDate: e.target.value }))}
+                        className='w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-red-500' />
+                    </div>
+                    <div>
+                      <label className='block text-xs font-semibold text-gray-700 mb-1'>Last Working Day (LWD)</label>
+                      <input type='date' value={resignForm.lastWorkingDay} onChange={e => setResignForm(f => ({ ...f, lastWorkingDay: e.target.value }))}
+                        className='w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-red-500' />
+                      {resignForm.noticeDate && resignForm.lastWorkingDay && (
+                        <p className={`text-[11px] mt-1 ${daysBetween(resignForm.noticeDate, resignForm.lastWorkingDay) >= NOTICE_PERIOD_DAYS ? 'text-green-600' : 'text-amber-600'}`}>
+                          Notice: {daysBetween(resignForm.noticeDate, resignForm.lastWorkingDay)} {t('hari', 'days')} (min. {NOTICE_PERIOD_DAYS} {t('hari', 'days')})
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className='block text-xs font-semibold text-gray-700 mb-1'>{t('Kategori Alasan', 'Reason Category')}</label>
+                      <select value={resignForm.reasonCategory} onChange={e => setResignForm(f => ({ ...f, reasonCategory: e.target.value }))}
+                        className='w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white outline-none focus:border-red-500'>
+                        {(REASON_CATEGORIES['Voluntary Resign'] || []).map(r => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className='block text-xs font-semibold text-gray-700 mb-1'>{t('Nama File Surat Resign (Opsional)', 'Resignation Letter Filename (Optional)')}</label>
+                      <input type='file' onChange={e => setResignForm(f => ({ ...f, resignLetter: e.target.files?.[0]?.name || '' }))}
+                        className='w-full text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100' />
+                    </div>
+                    <div className='sm:col-span-2'>
+                      <label className='block text-xs font-semibold text-gray-700 mb-1'>{t('Catatan / Penjelasan', 'Notes / Details')}</label>
+                      <textarea rows={2} value={resignForm.note} onChange={e => setResignForm(f => ({ ...f, note: e.target.value }))}
+                        placeholder={t('Tulis alasan atau rencana serah terima...', 'Write your reason or handover plan...')}
+                        className='w-full px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-red-500' />
+                    </div>
+                  </div>
+
+                  {resignErr && <p className='text-xs text-red-600 font-semibold'>{resignErr}</p>}
+
+                  <div className='flex justify-end gap-2'>
+                    <button onClick={() => setResignOpen(false)} className='px-4 py-2 text-xs font-semibold text-gray-600 rounded-xl hover:bg-gray-100'>{t('Batal', 'Cancel')}</button>
+                    <button
+                      onClick={() => {
+                        if (!resignForm.noticeDate || !resignForm.lastWorkingDay) return setResignErr(t('Notice Date dan Last Working Day wajib diisi.', 'Notice Date and Last Working Day are required.'))
+                        if (daysBetween(resignForm.noticeDate, resignForm.lastWorkingDay) < 0) return setResignErr(t('Last Working Day tidak boleh sebelum Notice Date.', 'Last Working Day cannot precede Notice Date.'))
+                        setResignErr('')
+                        const noticeDays = daysBetween(resignForm.noticeDate, resignForm.lastWorkingDay)
+                        addPA({
+                          paNumber: nextNumber(),
+                          employeeId: selfEmp.id,
+                          action: 'Terminate',
+                          terminationType: 'Voluntary Resign',
+                          reason: 'Voluntary Resign',
+                          reasonCategory: resignForm.reasonCategory,
+                          noticeDate: resignForm.noticeDate,
+                          lastWorkingDay: resignForm.lastWorkingDay,
+                          effectiveDate: resignForm.lastWorkingDay,
+                          noticeCompliant: noticeDays >= NOTICE_PERIOD_DAYS,
+                          rehireEligible: 'Yes',
+                          resignLetter: resignForm.resignLetter,
+                          note: resignForm.note,
+                          status: 'Submitted',
+                          submittedById: selfEmp.id,
+                          submittedByName: selfEmp.name,
+                          fromCompanyId: selfEmp.companyId,
+                          fromDepartmentId: selfEmp.departmentId,
+                          fromPositionId: selfEmp.positionId,
+                          fromGradeId: selfEmp.gradeId,
+                          fromEmploymentType: selfEmp.employmentType,
+                          fromStatus: selfEmp.status,
+                          createdAt: todayStr(),
+                        })
+                        setResignOpen(false)
+                      }}
+                      className='px-5 py-2 text-xs font-semibold text-white bg-red-600 rounded-xl hover:bg-red-700 shadow-sm'
+                    >
+                      {t('Ajukan Resign', 'Submit Resignation')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
