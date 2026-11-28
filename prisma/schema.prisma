@@ -866,6 +866,23 @@ model CommissionReport {
   @@index([period])
 }
 
+// ─── THR Calculation Reports ─────────────────────────────────────────────────
+model ThrReport {
+  id             Int      @id @default(autoincrement())
+  year           Int
+  title          String
+  idulFitriDate  String   // YYYY-MM-DD
+  status         String   @default("Draft") // Draft | Finalized
+  entries        Json
+  totalThrAmount Float    @default(0)
+  totalReleased  Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([year])
+  @@index([status])
+}
+
 
 
 

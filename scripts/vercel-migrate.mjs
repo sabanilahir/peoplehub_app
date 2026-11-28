@@ -139,6 +139,27 @@ async function bootstrapOffboardingMenusAndRoles() {
       })
     }
 
+    const payrollParent = await p.menuItem.findFirst({ where: { key: 'hr-payroll' } })
+    if (payrollParent) {
+      await p.menuItem.upsert({
+        where: { key: 'hr-payroll-thr' },
+        update: {
+          label: 'Penghitungan THR', icon: 'coins', href: '/hr/payroll/thr',
+          parentId: payrollParent.id,
+          roles: JSON.stringify(['hr', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']),
+          order: 3, active: true,
+        },
+        create: {
+          key: 'hr-payroll-thr', label: 'Penghitungan THR', icon: 'coins', href: '/hr/payroll/thr',
+          parentId: payrollParent.id,
+          roles: JSON.stringify(['hr', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']),
+          order: 3, active: true,
+        },
+      })
+    }
+
     const essKeys = ['ess_profile','ess_clock','ess_calendar','ess_attendance','ess_leave_apply','ess_leave_balance','ess_payslip','ess_overtime','ess_onboarding','ess_offboarding','ess_livestream','ess_performance','ess_pip']
     const mssKeys = ['mss_attendance','mss_leave','mss_performance','mss_talent','mss_approve_overtime','mss_offboarding']
     const workflowKeys = ['workflow_tasks','workflow_my_requests','workflow_history']
