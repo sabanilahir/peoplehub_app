@@ -169,7 +169,7 @@ export const clearanceProgress = (items, employeeId) => {
 //   Supervisor   → the employee's direct manager (managerId), plus of_manager /
 //                  superadmin who oversee handover checklists.
 const OF_HR_ROLES  = ['hr', 'hr_officer', 'hr_manager', 'od_officer', 'od_manager', 'talent', 'superadmin', 'of_admin']
-const OF_SUP_ROLES = ['manager', 'of_manager', 'superadmin']
+const OF_SUP_ROLES = ['manager', 'supervisor', 'hr_manager', 'of_manager', 'superadmin']
 
 const OFFBOARDING_ROUTES = {
   approval: '/hr/employee/personnel-action/offboarding-approval',

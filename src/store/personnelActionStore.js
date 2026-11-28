@@ -1,6 +1,4 @@
-﻿import { create } from 'zustand'
-import { persist, createJSONStorage } from 'zustand/middleware'
-import { dbStorage } from '@/lib/dbStorage'
+import { create } from 'zustand'
 
 export const PA_ACTIONS = [
   'Promote',
@@ -67,121 +65,66 @@ export const PA_TO_HIST = {
 }
 
 const pad3 = n => String(n).padStart(3, '0')
+const api = (url, opts) => fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts })
 
-const SEED_PA = [
-  {
-    id: 1, paNumber: 'PA-2024-001',
-    employeeId: 1, action: 'Promote', reason: 'Performance-Based',
-    effectiveDate: '2024-07-01', status: 'Applied',
-    note: 'Naik ke Senior Software Engineer berdasarkan hasil review tahunan',
-    fromCompanyId: 1, fromDivisionId: 1, fromBusinessUnitId: 1, fromDepartmentId: 1,
-    fromPositionId: 2, fromGradeId: 20, fromEmploymentType: 'Permanent', fromEndDate: '', fromStatus: 'Active',
-    toCompanyId:   1, toDivisionId:   1, toBusinessUnitId:   1, toDepartmentId:   1,
-    toPositionId:  3, toGradeId:      30, toEmploymentType: 'Permanent', toEndDate:   '', toStatus: 'Active',
-    createdAt: '2024-06-15', appliedAt: '2024-07-01',
-  },
-  {
-    id: 2, paNumber: 'PA-2025-001',
-    employeeId: 5, action: 'Extend Contract', reason: 'Business Need',
-    effectiveDate: '2025-02-13', status: 'Applied',
-    note: 'Perpanjangan kontrak 1 tahun — project Finance ERP masih berjalan',
-    fromCompanyId: 2, fromDivisionId: 3, fromBusinessUnitId: 3, fromDepartmentId: 4,
-    fromPositionId: 6, fromGradeId: 15, fromEmploymentType: 'Contract', fromEndDate: '2025-02-13', fromStatus: 'Active',
-    toCompanyId:   2, toDivisionId:   3, toBusinessUnitId:   3, toDepartmentId:   4,
-    toPositionId:  6, toGradeId:      15, toEmploymentType: 'Contract', toEndDate:   '2026-02-12', toStatus: 'Active',
-    createdAt: '2025-01-20', appliedAt: '2025-02-13',
-  },
-  {
-    id: 3, paNumber: 'PA-2025-002',
-    employeeId: 3, action: 'Transfer', reason: 'Business Need',
-    effectiveDate: '2025-07-01', status: 'Draft',
-    note: 'Pindah ke department Frontend sesuai kebutuhan proyek',
-    fromCompanyId: 1, fromDivisionId: 1, fromBusinessUnitId: 1, fromDepartmentId: 2,
-    fromPositionId: 1, fromGradeId: 20, fromEmploymentType: 'Permanent', fromEndDate: '', fromStatus: 'Active',
-    toCompanyId:   1, toDivisionId:   1, toBusinessUnitId:   1, toDepartmentId:   1,
-    toPositionId:  2, toGradeId:      20, toEmploymentType: 'Permanent', toEndDate:   '', toStatus: 'Active',
-    createdAt: '2025-06-01', appliedAt: '',
-  },
-  {
-    id: 4, paNumber: 'PA-2025-003',
-    employeeId: 4, action: 'Change Employment Type', reason: 'Conversion from Contract',
-    effectiveDate: '2025-09-01', status: 'Draft',
-    note: 'Convert ke Permanent setelah 2 tahun kontrak dengan performa baik',
-    fromCompanyId: 1, fromDivisionId: 1, fromBusinessUnitId: 2, fromDepartmentId: 3,
-    fromPositionId: 5, fromGradeId: 30, fromEmploymentType: 'Contract', fromEndDate: '2025-09-01', fromStatus: 'Active',
-    toCompanyId:   1, toDivisionId:   1, toBusinessUnitId:   2, toDepartmentId:   3,
-    toPositionId:  5, toGradeId:      30, toEmploymentType: 'Permanent', toEndDate:   '', toStatus: 'Active',
-    createdAt: '2025-08-01', appliedAt: '',
-  },
-  {
-    id: 5, paNumber: 'PA-2025-004',
-    employeeId: 8, action: 'Transfer Across Company', reason: 'Business Restructure',
-    effectiveDate: '2025-10-01', status: 'Submitted',
-    note: 'Mutasi antar perusahaan — kebutuhan Finance di NFC',
-    fromCompanyId: 1, fromDivisionId: 1, fromBusinessUnitId: 1, fromDepartmentId: 1,
-    fromPositionId: 3, fromGradeId: 30, fromEmploymentType: 'Permanent', fromEndDate: '', fromStatus: 'Active',
-    toCompanyId:   2, toDivisionId:   3, toBusinessUnitId:   3, toDepartmentId:   4,
-    toPositionId:  6, toGradeId:      20, toEmploymentType: 'Permanent', toEndDate:   '', toStatus: 'Active',
-    createdAt: '2025-09-10', appliedAt: '',
-  },
-  {
-    id: 6, paNumber: 'PA-2026-001',
-    employeeId: 93, action: 'Terminate', reason: 'Voluntary Resign',
-    reasonCategory: 'Further Study', rehireEligible: 'Yes',
-    noticeDate: '2026-07-01', lastWorkingDay: '2026-07-31', noticeCompliant: true,
-    effectiveDate: '2026-07-31', status: 'Approved',
-    note: 'Mengundurkan diri untuk melanjutkan pendidikan. Handover ke tim sedang berjalan.',
-    fromCompanyId: 1, fromDivisionId: 1, fromBusinessUnitId: 1, fromDepartmentId: 1,
-    fromPositionId: 2, fromGradeId: 20, fromEmploymentType: 'Permanent', fromEndDate: '', fromStatus: 'Active',
-    toCompanyId:   1, toDivisionId:   1, toBusinessUnitId:   1, toDepartmentId:   1,
-    toPositionId:  2, toGradeId:      20, toEmploymentType: 'Permanent', toEndDate:   '2026-07-31', toStatus: 'Inactive',
-    submittedByName: 'Onboarding Manager',
-    createdAt: '2026-07-01', appliedAt: '',
-  },
-  {
-    id: 7, paNumber: 'PA-2026-002',
-    employeeId: 96, action: 'Terminate', reason: 'Voluntary Resign',
-    reasonCategory: 'Better Opportunity', rehireEligible: 'Yes',
-    noticeDate: '2026-07-10', lastWorkingDay: '2026-08-31', noticeCompliant: true,
-    effectiveDate: '2026-08-31', status: 'Approved',
-    note: 'Mengundurkan diri karena mendapat kesempatan karier baru. Handover sedang disiapkan.',
-    fromCompanyId: 1, fromDivisionId: 1, fromBusinessUnitId: 1, fromDepartmentId: 1,
-    fromPositionId: 2, fromGradeId: 20, fromEmploymentType: 'Permanent', fromEndDate: '', fromStatus: 'Active',
-    toCompanyId:   1, toDivisionId:   1, toBusinessUnitId:   1, toDepartmentId:   1,
-    toPositionId:  2, toGradeId:      20, toEmploymentType: 'Permanent', toEndDate:   '2026-08-31', toStatus: 'Inactive',
-    submittedByName: 'Offboarding Manager',
-    createdAt: '2026-07-10', appliedAt: '',
-  },
-]
+export const usePersonnelActionStore = create((set, get) => ({
+  pas:        [],
+  paCounters: {},
+  _hydrated:  false,
 
-let _nextId = 20
+  fetchPAs: async () => {
+    try {
+      const res = await fetch('/api/personnel-actions')
+      if (!res.ok) return
+      const rows = await res.json()
+      if (Array.isArray(rows)) set({ pas: rows, _hydrated: true })
+    } catch (e) {
+      console.error('[PersonnelActionStore] fetchPAs error:', e)
+    }
+  },
 
-export const usePersonnelActionStore = create(
-  persist(
-    (set, get) => ({
-      pas:        SEED_PA.map(p => ({ ...p })),
-      paCounters: { 2024: 1, 2025: 4, 2026: 2 },
+  nextNumber: () => {
+    const year = new Date().getFullYear()
+    const prefix = `PA-${year}-`
+    const maxSeq = (get().pas || []).reduce((m, p) => {
+      if (p?.paNumber?.startsWith(prefix)) {
+        const n = parseInt(p.paNumber.slice(prefix.length), 10)
+        if (!isNaN(n)) return Math.max(m, n)
+      }
+      return m
+    }, get().paCounters[year] || 0)
+    const seq = maxSeq + 1
+    set(s => ({ paCounters: { ...s.paCounters, [year]: seq } }))
+    return `${prefix}${pad3(seq)}`
+  },
 
-      nextNumber: () => {
-        const year = new Date().getFullYear()
-        const counters = get().paCounters
-        const seq = (counters[year] || 0) + 1
-        set(s => ({ paCounters: { ...s.paCounters, [year]: seq } }))
-        return `PA-${year}-${pad3(seq)}`
-      },
+  addPA: (d) => {
+    const tempId = -Date.now()
+    const temp = { id: tempId, ...d }
+    set(s => ({ pas: [...s.pas, temp] }))
+    api('/api/personnel-actions', { method: 'POST', body: JSON.stringify(d) })
+      .then(r => (r.ok ? r.json() : null))
+      .then(created => {
+        if (created?.id) {
+          set(s => ({ pas: s.pas.map(p => (p.id === tempId ? created : p)) }))
+        }
+      })
+      .catch(e => console.error('[PersonnelActionStore] addPA error:', e))
+  },
 
-      addPA: (d) => set(s => ({
-        pas: [...s.pas, { id: _nextId++, ...d }],
-      })),
+  updatePA: (id, d) => {
+    set(s => ({ pas: s.pas.map(p => (p.id === id ? { ...p, ...d } : p)) }))
+    if (id > 0) {
+      api('/api/personnel-actions', { method: 'PUT', body: JSON.stringify({ id, ...d }) })
+        .catch(e => console.error('[PersonnelActionStore] updatePA error:', e))
+    }
+  },
 
-      updatePA: (id, d) => set(s => ({
-        pas: s.pas.map(p => p.id === id ? { ...p, ...d } : p),
-      })),
-
-      deletePA: (id) => set(s => ({
-        pas: s.pas.filter(p => p.id !== id),
-      })),
-    }),
-    { name: 'pa-store', storage: createJSONStorage(() => dbStorage) }
-  )
-)
+  deletePA: (id) => {
+    set(s => ({ pas: s.pas.filter(p => p.id !== id) }))
+    if (id > 0) {
+      fetch(`/api/personnel-actions?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+        .catch(e => console.error('[PersonnelActionStore] deletePA error:', e))
+    }
+  },
+}))

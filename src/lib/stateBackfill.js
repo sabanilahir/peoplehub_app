@@ -48,7 +48,6 @@ import { useRktkPlanStore }            from '@/store/rktkPlanStore'
 
 const STORES = [
   useOnboardingStore, useOnboardingRulesStore, useMasterFormStore,
-  useOffboardingChecklistStore, useOffboardingNotifyStore, useExitInterviewStore, usePersonnelActionStore,
   useTalentReviewStore, useTrmStore, useTalentStore, useSuccessionPlanStore, useIdpStore, useTalentCycleStore,
   useKeyPositionStore, useVacancyRiskStore, useSuccessorReadinessStore, useCompetencyAssessmentStore,
   useBrandingStore, useCertificateStore, useCompetencyStore, useCongratulationStore, useContractEvaluationStore,
@@ -65,6 +64,11 @@ const pushUp = (useStore) => { try { useStore.setState({ ...useStore.getState() 
 export function runStateBackfill() {
   if (typeof window === 'undefined' || window.__kpbStateBackfilled) return
   window.__kpbStateBackfilled = true
+  // Hydrate DB-backed Offboarding & PA stores directly from PostgreSQL APIs
+  usePersonnelActionStore.getState().fetchPAs?.()
+  useOffboardingChecklistStore.getState().fetchItems?.()
+  useOffboardingNotifyStore.getState().fetchSends?.()
+  useExitInterviewStore.getState().fetchSchedules?.()
   fetch('/api/state')
     .then(r => (r.ok ? r.json() : null))
     .then(map => {

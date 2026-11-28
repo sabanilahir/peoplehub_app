@@ -59,7 +59,7 @@ export default function OffboardingTracker() {
     const approved = (employees || []).filter(e =>
       (pas || []).some(p => p && p.action === 'Terminate' &&
         String(p.employeeId) === String(e.id) && ['Approved', 'Applied'].includes(p.status)))
-    const scoped = currentUser?.role === 'manager'
+    const scoped = ['manager', 'supervisor'].includes(currentUser?.role)
       ? approved.filter(e => String(e.managerId) === String(currentUser?.id))
       : approved
     return [...scoped].sort((a, b) => asText(a.name).localeCompare(asText(b.name)))

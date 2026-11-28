@@ -63,7 +63,7 @@ export default function MSSOffboardingResign() {
 
   // Roles that may submit a resignation for anyone (HR / admin), vs a line
   // manager who only sees their own direct reports.
-  const SEE_ALL_ROLES = ['superadmin', 'hr', 'of_admin', 'ob_admin']
+  const SEE_ALL_ROLES = ['superadmin', 'hr', 'hr_officer', 'hr_manager', 'of_admin', 'ob_admin']
   const teamOpts = useMemo(() => {
     const seeAll = SEE_ALL_ROLES.includes(currentUser?.role)
     const team = seeAll

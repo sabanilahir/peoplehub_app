@@ -271,12 +271,14 @@ export const DEFAULT_MENUS = [
   { id: 320, key: "hr-offboarding", permissionKey: "hr_offboarding", label: "Offboarding", icon: "userMinus", href: "/hr/employee/personnel-action/offboarding-overview", parentId: 30, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 18, active: true },
   { id: 321, key: "hr-announcement", permissionKey: "hr_announcement", label: "Pengumuman Dashboard", icon: "bell", href: "/hr/settings/announcement", parentId: 30, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 19, active: true },
 
-  { id: 40, key: "mss", label: "MSS", icon: "briefcase", roles: '["manager","hr_manager","superadmin"]', order: 5, active: true },
+  { id: 40, key: "mss", label: "MSS", icon: "briefcase", roles: '["manager","supervisor","hr_manager","superadmin"]', order: 5, active: true },
   { id: 401, key: "mss-attendance", permissionKey: "mss_attendance", label: "Team Attendance", icon: "calendar", href: "/mss/team-attendance", parentId: 40, roles: '["manager","hr_manager","superadmin"]', order: 1, active: true },
   { id: 402, key: "mss-leave", permissionKey: "mss_leave", label: "Approve Leave", icon: "calendar", href: "/mss/approve-leave", parentId: 40, roles: '["manager","hr_manager","superadmin"]', order: 2, active: true },
   { id: 403, key: "mss-performance", permissionKey: "mss_performance", label: "Performance", icon: "trending", href: "/mss/performance", parentId: 40, roles: '["manager","hr_manager","superadmin"]', order: 3, active: true },
   { id: 404, key: "mss-talent", permissionKey: "mss_talent", label: "Talent Review", icon: "star", href: "/mss/talent", parentId: 40, roles: '["manager","hr_manager","superadmin"]', order: 4, active: true },
   { id: 405, key: "mss-approve-overtime", permissionKey: "mss_approve_overtime", label: "Approve Overtime", icon: "checkCircle", href: "/mss/approve-overtime", parentId: 40, roles: '["manager","supervisor","hr_manager","superadmin"]', departments: '["*"]', order: 5, active: true },
+  { id: 406, key: "mss-offboarding", permissionKey: "mss_offboarding", label: "Ajukan Resign", icon: "userMinus", href: "/mss/offboarding", parentId: 40, roles: '["manager","supervisor","hr_manager","superadmin"]', departments: '["*"]', order: 6, active: true },
+  { id: 407, key: "mss-offboarding-checklist", permissionKey: "mss_offboarding", label: "Offboarding Checklist", icon: "listChecks", href: "/mss/offboarding-checklist", parentId: 40, roles: '["manager","supervisor","hr_manager","superadmin"]', departments: '["*"]', order: 7, active: true },
 
   { id: 50, key: "sysadmin", label: "System", icon: "settings", roles: '["superadmin","hr_manager","hr"]', order: 6, active: true },
   { id: 501, key: "sysadmin-users", permissionKey: "system_users", label: "User Management", icon: "users", href: "/sysadmin/users", parentId: 50, roles: '["superadmin"]', order: 1, active: true },

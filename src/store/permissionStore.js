@@ -68,6 +68,7 @@ export const DEFAULT_PERMISSIONS = [
   { id: 403, key: 'mss_performance', label: 'Performance', group: 'mss' },
   { id: 404, key: 'mss_talent', label: 'Talent Review', group: 'mss' },
   { id: 405, key: 'mss_approve_overtime', label: 'Approve Overtime (Persetujuan Lembur)', group: 'mss' },
+  { id: 406, key: 'mss_offboarding', label: 'Offboarding Tim (Ajukan Resign & Checklist)', group: 'mss' },
 
   // ==================== 5. System ====================
   { id: 501, key: 'system_users', label: 'User Management', group: 'sysadmin' },

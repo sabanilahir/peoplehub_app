@@ -1,6 +1,4 @@
-import { create }  from 'zustand'
-import { persist, createJSONStorage } from 'zustand/middleware'
-import { dbStorage } from '@/lib/dbStorage'
+import { create } from 'zustand'
 
 // ── HR interviewers & rooms (demo master data) ────────────────────────────────
 export const HR_INTERVIEWERS = [
@@ -97,104 +95,67 @@ export const avgOf = (ratings) => {
 }
 
 // ── Seed schedules (match the reference design) ───────────────────────────────
-const SEED = [
-  {
-    id: 1, employeeId: null, employeeName: 'Rangga Wibowo', position: 'Product Designer', dept: 'Product',
-    hrName: 'Larasati Putri (HRBP)', date: '2026-06-29', time: '10:00',
-    mode: 'Offline', room: 'Meeting Room Melati - Lt. 3', link: '',
-    formAccess: true, status: 'In Progress', result: null,
+const api = (url, opts) => fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts })
+
+export const useExitInterviewStore = create((set, get) => ({
+  schedules: [],
+  _hydrated: false,
+
+  fetchSchedules: async () => {
+    try {
+      const res = await fetch('/api/offboarding/exit-interview')
+      if (!res.ok) return
+      const rows = await res.json()
+      if (Array.isArray(rows)) set({ schedules: rows, _hydrated: true })
+    } catch (e) {
+      console.error('[ExitInterviewStore] fetchSchedules error:', e)
+    }
   },
-  {
-    id: 2, employeeId: null, employeeName: 'Maria Anastasya', position: 'Marketing Executive', dept: 'Marketing',
-    hrName: 'Larasati Putri (HRBP)', date: '2026-06-29', time: '14:00',
-    mode: 'Online', room: '', link: 'https://meet.google.com/xyz-abcd-efg',
-    formAccess: true, status: 'Completed',
-    result: {
-      submittedAt: '2026-06-28 16:15',
-      resignReasons: ['Lain-lain'],
-      resignReason: 'Mendapatkan kesempatan karir yang lebih menantang di bidang yang saya minati.',
-      trigger: 'Tawaran posisi yang lebih senior di perusahaan lain.',
-      afterPlans: ['Pindah ke Perusahaan lain'],
-      ratings: [4,4,4,4, 4,4,3,3,3, 3,3, 3,3,3, 3,3],
-      work: ['Kolaborasi tim yang solid.', 'Beban kerja kadang tidak merata.', 'Sesuai harapan.', 'Budaya kerja terbuka.', 'Proses approval yang panjang.'],
-      suggestions: ['Perjelas pembagian beban kerja.', 'Tingkatkan jenjang karir yang transparan.', 'Terima kasih atas kesempatannya.', 'maria.a@testing.com · 0812-xxxx-xxxx'],
-    },
+
+  addSchedule: (data) => {
+    const tempId = -Date.now()
+    const created = {
+      employeeId: null, employeeName: '', position: '', dept: '',
+      hrName: HR_INTERVIEWERS[0], date: '', time: '',
+      mode: 'Offline', room: INTERVIEW_ROOMS[0], link: '',
+      formAccess: false, status: 'Scheduled', result: null,
+      ...data,
+      id: tempId,
+    }
+    set(s => ({ schedules: [...s.schedules, created] }))
+    api('/api/offboarding/exit-interview', { method: 'POST', body: JSON.stringify(created) })
+      .then(r => (r.ok ? r.json() : null))
+      .then(row => {
+        if (row?.id) set(s => ({ schedules: s.schedules.map(x => (x.id === tempId ? row : x)) }))
+      })
+      .catch(e => console.error('[ExitInterviewStore] addSchedule error:', e))
+    return tempId
   },
-  {
-    id: 3, employeeId: null, employeeName: 'Nadia Kusuma', position: 'HR Generalist', dept: 'HR',
-    hrName: 'Bagus Wirawan (HR Manager)', date: '2026-06-03', time: '09:30',
-    mode: 'Offline', room: 'Ruang HR - Lt. 2', link: '',
-    formAccess: true, status: 'Completed',
-    result: {
-      submittedAt: '2026-06-02 18:40',
-      resignReasons: ['Lain-lain'],
-      resignReason: 'Pindah domisili mengikuti keluarga ke luar kota.',
-      trigger: 'Relokasi keluarga.',
-      afterPlans: ['Mengurus anak / orang tua / keluarga'],
-      ratings: [4,4,4,4, 4,4,4,4, 4,4, 4,4, 3,3,3,3],
-      work: ['Lingkungan kerja suportif.', 'Tidak ada.', 'Sesuai.', 'Rekan kerja yang ramah.', '-'],
-      suggestions: ['Pertahankan budaya kerja yang positif.', 'Tambah program pengembangan.', '-', 'nadia.k@testing.com · 0813-xxxx-xxxx'],
-    },
+
+  updateSchedule: (id, patch) => {
+    set(s => ({ schedules: s.schedules.map(x => (x.id === id ? { ...x, ...patch } : x)) }))
+    if (id > 0) {
+      api('/api/offboarding/exit-interview', { method: 'PUT', body: JSON.stringify({ id, ...patch }) })
+        .catch(e => console.error('[ExitInterviewStore] updateSchedule error:', e))
+    }
   },
-  // Demo: exit interview for the urgent case (employee 93, already completed).
-  {
-    id: 4, employeeId: 93, employeeName: 'Onboarding Employee', position: 'Software Engineer', dept: 'Frontend',
-    hrName: 'Larasati Putri (HRBP)', date: '2026-07-15', time: '13:30',
-    mode: 'Offline', room: 'Ruang HR - Lt. 2', link: '',
-    formAccess: true, status: 'Completed',
-    result: {
-      submittedAt: '2026-07-15 14:20',
-      resignReasons: ['Melanjutkan pendidikan'],
-      resignReason: 'Melanjutkan studi S2 di luar kota.',
-      trigger: 'Diterima program beasiswa.',
-      afterPlans: ['Melanjutkan pendidikan'],
-      ratings: [4,4,3,4, 4,4,4,4, 3,3, 3,3, 4,4,4,4],
-      work: ['Tim yang kolaboratif.', 'Beban kerja terkadang tinggi.', 'Sesuai ekspektasi.', 'Mentor yang suportif.', '-'],
-      suggestions: ['Pertahankan program mentoring.', 'Perjelas jenjang karier.', '-', 'ob.employee@testing.com'],
-    },
+
+  deleteSchedule: (id) => {
+    set(s => ({ schedules: s.schedules.filter(x => x.id !== id) }))
+    if (id > 0) {
+      fetch(`/api/offboarding/exit-interview?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+        .catch(e => console.error('[ExitInterviewStore] deleteSchedule error:', e))
+    }
   },
-  // Demo: exit interview scheduled for employee 96 (Offboarding Employee) so
-  // the offboarding monitor shows a scheduled exit stage instead of "Belum".
-  {
-    id: 5, employeeId: 96, employeeName: 'Offboarding Employee', position: 'Software Engineer', dept: 'Frontend',
-    hrName: 'Larasati Putri (HRBP)', date: '2026-08-20', time: '10:00',
-    mode: 'Offline', room: 'Ruang HR - Lt. 2', link: '',
-    formAccess: true, status: 'Scheduled', result: null,
+
+  toggleAccess: (id) => {
+    const cur = get().schedules.find(x => x.id === id)
+    if (!cur) return
+    const nextVal = !cur.formAccess
+    set(s => ({ schedules: s.schedules.map(x => (x.id === id ? { ...x, formAccess: nextVal } : x)) }))
+    if (id > 0) {
+      api('/api/offboarding/exit-interview', { method: 'PUT', body: JSON.stringify({ id, formAccess: nextVal }) })
+        .catch(e => console.error('[ExitInterviewStore] toggleAccess error:', e))
+    }
   },
-]
-
-const nextId = (list) => list.reduce((m, s) => Math.max(m, Number(s.id) || 0), 0) + 1
-
-export const useExitInterviewStore = create(
-  persist(
-    (set) => ({
-      schedules: SEED,
-
-      addSchedule: (data) => {
-        let created
-        set(s => {
-          created = {
-            employeeId: null, employeeName: '', position: '', dept: '',
-            hrName: HR_INTERVIEWERS[0], date: '', time: '',
-            mode: 'Offline', room: INTERVIEW_ROOMS[0], link: '',
-            formAccess: false, status: 'Scheduled', result: null,
-            ...data,
-            id: nextId(s.schedules),
-          }
-          return { schedules: [...s.schedules, created] }
-        })
-        return created.id
-      },
-
-      updateSchedule: (id, patch) =>
-        set(s => ({ schedules: s.schedules.map(x => x.id === id ? { ...x, ...patch } : x) })),
-
-      deleteSchedule: (id) =>
-        set(s => ({ schedules: s.schedules.filter(x => x.id !== id) })),
-
-      toggleAccess: (id) =>
-        set(s => ({ schedules: s.schedules.map(x => x.id === id ? { ...x, formAccess: !x.formAccess } : x) })),
-    }),
-    { name: 'hcm-exit-interview-v1', storage: createJSONStorage(() => dbStorage) }
-  )
-)
+}))

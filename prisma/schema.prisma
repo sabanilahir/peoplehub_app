@@ -750,5 +750,92 @@ model AssetHandoverLog {
   @@index([actionDate])
 }
 
+// ─── Offboarding & Personnel Action (Phase 3) ───────────────────────────────
+model PersonnelAction {
+  id              Int      @id @default(autoincrement())
+  paNumber        String   @unique
+  employeeId      Int
+  action          String
+  reason          String   @default("")
+  reasonCategory  String   @default("")
+  terminationType String   @default("")
+  noticeDate      String   @default("")
+  lastWorkingDay  String   @default("")
+  effectiveDate   String   @default("")
+  rehireEligible  String   @default("Yes")
+  resignLetter    String   @default("")
+  status          String   @default("Draft")
+  note            String   @default("")
+  rejectNote      String   @default("")
+  approvedByName  String   @default("")
+  approvedAt      String   @default("")
+  appliedAt       String   @default("")
+  submittedById   Int?
+  submittedByName String   @default("")
+  extra           Json?
+  createdAt       String   @default("")
+  updatedAt       DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([action])
+  @@index([status])
+}
+
+model OffboardingChecklistItem {
+  id           Int      @id @default(autoincrement())
+  employeeId   Int
+  category     String   @default("HR")
+  title        String
+  description  String   @default("")
+  picName      String   @default("")
+  deadline     String   @default("")
+  remark       String   @default("")
+  status       String   @default("Not Started")
+  evidence     String   @default("")
+  completedAt  String   @default("")
+  templateId   Int?
+  templateName String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+model OffboardingNotify {
+  id            Int      @id @default(autoincrement())
+  employeeId    Int
+  deptKey       String
+  status        String   @default("Sent")
+  scheduledDate String   @default("")
+  sentAt        String   @default("")
+  updatedAt     DateTime @updatedAt
+
+  @@unique([employeeId, deptKey])
+  @@index([employeeId])
+}
+
+model ExitInterview {
+  id           Int      @id @default(autoincrement())
+  employeeId   Int?
+  employeeName String   @default("")
+  position     String   @default("")
+  dept         String   @default("")
+  hrName       String   @default("")
+  date         String   @default("")
+  time         String   @default("")
+  mode         String   @default("Offline")
+  room         String   @default("")
+  link         String   @default("")
+  formAccess   Boolean  @default(false)
+  status       String   @default("Scheduled")
+  result       Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+
 
 

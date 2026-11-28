@@ -1,50 +1,63 @@
-import { create }  from 'zustand'
-import { persist, createJSONStorage } from 'zustand/middleware'
-import { dbStorage } from '@/lib/dbStorage'
+import { create } from 'zustand'
 
 const todayStr = () => new Date().toISOString().split('T')[0]
+const api = (url, opts) => fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts })
 
-// Tracks which department notifications have been sent, per employee.
-// Keyed by `${employeeId}:${deptKey}`.
-export const useOffboardingNotifyStore = create(
-  persist(
-    (set, get) => ({
-      // Demo seed: employee 93 fully notified (4/4, urgent case) and employee 96
-      // partially notified (GA & IT → 2/4) so the monitor isn't a flat 0/4.
+export const useOffboardingNotifyStore = create((set, get) => ({
+  sends: {},
+  _hydrated: false,
+
+  fetchSends: async () => {
+    try {
+      const res = await fetch('/api/offboarding/notify')
+      if (!res.ok) return
+      const data = await res.json()
+      if (data?.sends && typeof data.sends === 'object') {
+        set({ sends: data.sends, _hydrated: true })
+      }
+    } catch (e) {
+      console.error('[OffboardingNotifyStore] fetchSends error:', e)
+    }
+  },
+
+  getSend: (employeeId, dept) => get().sends[`${employeeId}:${dept}`] || null,
+
+  markSent: (employeeId, dept, scheduledDate) => {
+    const sentAt = todayStr()
+    set(s => ({
       sends: {
-        '93:GA':  { status: 'Sent', scheduledDate: '2026-07-24', sentAt: '2026-07-05' },
-        '93:IT':  { status: 'Sent', scheduledDate: '2026-07-24', sentAt: '2026-07-05' },
-        '93:REM': { status: 'Sent', scheduledDate: '2026-07-24', sentAt: '2026-07-05' },
-        '93:FIN': { status: 'Sent', scheduledDate: '2026-07-24', sentAt: '2026-07-05' },
-        '96:GA':  { status: 'Sent', scheduledDate: '2026-08-24', sentAt: '2026-07-15' },
-        '96:IT':  { status: 'Sent', scheduledDate: '2026-08-24', sentAt: '2026-07-15' },
+        ...s.sends,
+        [`${employeeId}:${dept}`]: { status: 'Sent', scheduledDate: scheduledDate || '', sentAt },
       },
+    }))
+    api('/api/offboarding/notify', {
+      method: 'POST',
+      body: JSON.stringify({ employeeId, deptKey: dept, scheduledDate: scheduledDate || '', sentAt }),
+    }).catch(e => console.error('[OffboardingNotifyStore] markSent error:', e))
+  },
 
-      getSend: (employeeId, dept) => get().sends[`${employeeId}:${dept}`] || null,
+  markAllSent: (employeeId, depts, scheduledDate) => {
+    const sentAt = todayStr()
+    set(s => {
+      const next = { ...s.sends }
+      ;(depts || []).forEach(d => {
+        next[`${employeeId}:${d}`] = { status: 'Sent', scheduledDate: scheduledDate || '', sentAt }
+      })
+      return { sends: next }
+    })
+    api('/api/offboarding/notify', {
+      method: 'POST',
+      body: JSON.stringify({ employeeId, depts, scheduledDate: scheduledDate || '', sentAt }),
+    }).catch(e => console.error('[OffboardingNotifyStore] markAllSent error:', e))
+  },
 
-      markSent: (employeeId, dept, scheduledDate) =>
-        set(s => ({
-          sends: {
-            ...s.sends,
-            [`${employeeId}:${dept}`]: { status: 'Sent', scheduledDate: scheduledDate || '', sentAt: todayStr() },
-          },
-        })),
-
-      markAllSent: (employeeId, depts, scheduledDate) =>
-        set(s => {
-          const next = { ...s.sends }
-          const sentAt = todayStr()
-          ;(depts || []).forEach(d => { next[`${employeeId}:${d}`] = { status: 'Sent', scheduledDate: scheduledDate || '', sentAt } })
-          return { sends: next }
-        }),
-
-      resetSend: (employeeId, dept) =>
-        set(s => {
-          const next = { ...s.sends }
-          delete next[`${employeeId}:${dept}`]
-          return { sends: next }
-        }),
-    }),
-    { name: 'hcm-offboarding-notify-v1', storage: createJSONStorage(() => dbStorage) }
-  )
-)
+  resetSend: (employeeId, dept) => {
+    set(s => {
+      const next = { ...s.sends }
+      delete next[`${employeeId}:${dept}`]
+      return { sends: next }
+    })
+    fetch(`/api/offboarding/notify?employeeId=${encodeURIComponent(employeeId)}&deptKey=${encodeURIComponent(dept)}`, { method: 'DELETE' })
+      .catch(e => console.error('[OffboardingNotifyStore] resetSend error:', e))
+  },
+}))
