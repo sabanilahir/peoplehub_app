@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useEmployeeStore } from '@/store/employeeStore';
+import { useStructureStore } from '@/store/structureStore';
+import { useBrandingStore } from '@/store/brandingStore';
 import { generateWarningPdf } from '@/lib/warningPdf';
 
 const LEVEL_BADGE_MAP = {
@@ -47,6 +49,8 @@ const NEXT_ESCALATION = {
 export default function DisciplinaryWarningsPage() {
   const { currentUser } = useAuthStore();
   const { employees } = useEmployeeStore();
+  const { companies } = useStructureStore();
+  const { companyName: brandingCompanyName } = useBrandingStore();
 
   const [warnings, setWarnings] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
@@ -264,13 +268,14 @@ export default function DisciplinaryWarningsPage() {
 
   const handleDownloadPdf = async (w) => {
     const emp = employeeMap[w.employeeId];
+    const empCompany = (companies || []).find((c) => c.id === emp?.companyId);
     await generateWarningPdf({
       warning: w,
       employeeName: emp?.name || `Employee #${w.employeeId}`,
       nik: emp?.nik || '-',
       dept: emp?.dept || '-',
       position: emp?.position || '-',
-      company: 'PT PeopleHub Indonesia',
+      company: empCompany?.name || brandingCompanyName || 'PT PeopleHub Indonesia',
     });
   };
 
