@@ -19,7 +19,7 @@ import CriteriaMultiSelect              from '@/components/ui/CriteriaMultiSelec
 function Toggle({ active, onChange }) {
   return (
     <button type='button' onClick={() => onChange(!active)}
-      className={`w-10 h-6 rounded-full relative flex-shrink-0 transition-colors ${active ? 'bg-red-500' : 'bg-gray-200'}`}>
+      className={`w-10 h-6 rounded-full relative flex-shrink-0 transition-colors ${active ? 'bg-emerald-600' : 'bg-gray-200'}`}>
       <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all ${active ? 'left-5' : 'left-1'}`} />
     </button>
   )
@@ -29,7 +29,7 @@ function Pill({ label, active, onClick }) {
   return (
     <button type='button' onClick={onClick}
       className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition
-        ${active ? 'bg-red-500 border-red-500 text-white' : 'bg-white border-gray-200 text-gray-500 hover:border-red-300'}`}>
+        ${active ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-gray-200 text-gray-500 hover:border-emerald-300'}`}>
       {label}
     </button>
   )
@@ -195,7 +195,7 @@ export default function AutoAssignOffboardingPage() {
 
   return (
     <div className='min-h-screen bg-gray-50'>
-     <div className='max-w-5xl mx-auto px-6 py-8'>
+     <div className='w-full px-6 py-6'>
       {/* Toast */}
       {msg && (
         <div className={`fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-xl text-sm font-semibold
@@ -224,7 +224,7 @@ export default function AutoAssignOffboardingPage() {
         ].map(x => (
           <button key={x.id} onClick={() => setTab(x.id)}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-              tab === x.id ? 'bg-red-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}>
+              tab === x.id ? 'bg-emerald-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}>
             {x.label}
           </button>
         ))}

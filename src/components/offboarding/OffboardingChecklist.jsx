@@ -203,7 +203,7 @@ export default function OffboardingChecklist({ variant = 'hr' }) {
 
   return (
     <div className='min-h-screen bg-gray-50'>
-      <div className='max-w-6xl mx-auto px-6 py-8'>
+      <div className='w-full px-6 py-6'>
 
         {/* Header */}
         <div className='flex items-start justify-between gap-4'>
@@ -277,7 +277,7 @@ export default function OffboardingChecklist({ variant = 'hr' }) {
                   <IcEye /> {t('Lihat isi', 'View')}
                 </button>
                 <button onClick={() => selectedTpl && setPreview({ tpl: selectedTpl, mode: 'distribute' })} disabled={!selectedTpl}
-                  className='flex items-center gap-2 bg-red-600 text-white font-semibold px-4 py-2.5 rounded-xl shadow hover:bg-red-700 transition text-sm disabled:opacity-50 disabled:cursor-not-allowed'>
+                  className='flex items-center gap-2 bg-emerald-600 text-white font-semibold px-4 py-2.5 rounded-xl shadow hover:bg-emerald-700 transition text-sm disabled:opacity-50 disabled:cursor-not-allowed'>
                   <IcSend /> {t('Sebarkan', 'Distribute')}
                 </button>
               </div>

@@ -59,7 +59,7 @@ function OffboardingContent({ initialTab = 'approval' }) {
           {tabs.map(x => (
             <button key={x.id} onClick={() => handleTabChange(x.id)}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
-                tab === x.id ? 'bg-red-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}>
+                tab === x.id ? 'bg-emerald-600 text-white shadow' : 'text-gray-600 hover:bg-gray-100'}`}>
               {x.icon} {x.label}
             </button>
           ))}

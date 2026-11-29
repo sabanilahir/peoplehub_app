@@ -138,7 +138,7 @@ export default function OffboardingNotify() {
 
   return (
     <div className='min-h-screen bg-gray-50'>
-      <div className='max-w-6xl mx-auto px-6 py-8'>
+      <div className='w-full px-6 py-6'>
 
         {/* Header */}
         <div className='flex items-start gap-4'>
@@ -263,7 +263,7 @@ export default function OffboardingNotify() {
                     <div className='flex items-center justify-between mt-4'>
                       <p className='text-xs text-gray-500'>{t('Jadwal kirim', 'Scheduled')}: <span className='font-semibold text-gray-700'>{fmtDate(sendDate)}</span>{isSent && sent.sentAt && <span className='text-green-600'> · {t('dikirim', 'sent')} {fmtDate(sent.sentAt)}</span>}</p>
                       <button onClick={() => sendOne(d.key)}
-                        className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition ${isSent ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-white bg-red-600 hover:bg-red-700 shadow'}`}>
+                        className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition ${isSent ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100' : 'text-white bg-emerald-600 hover:bg-emerald-700 shadow'}`}>
                         <IcSend /> {isSent ? t('Kirim Ulang', 'Resend') : t('Kirim Sekarang', 'Send Now')}
                       </button>
                     </div>

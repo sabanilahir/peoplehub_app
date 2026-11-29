@@ -61,7 +61,7 @@ export default function PersonnelActionLayout({ children }) {
                     href={tab.href}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                       active
-                        ? 'bg-red-600 text-white shadow-xs'
+                        ? 'bg-emerald-600 text-white shadow-xs'
                         : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                     }`}
                   >
