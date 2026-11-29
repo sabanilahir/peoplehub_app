@@ -56,6 +56,30 @@ export const REIMBURSEMENT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       <bpmndi:BPMNShape id="Task_Disbursement_di" bpmnElement="Task_Disbursement"><dc:Bounds x="770" y="140" width="160" height="80"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Disbursed_di" bpmnElement="End_Disbursed"><dc:Bounds x="980" y="162" width="36" height="36"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Rejected_di" bpmnElement="End_Rejected"><dc:Bounds x="530" y="290" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_RB_Start_di" bpmnElement="Flow_RB_Start">
+        <di:waypoint x="116" y="180"/><di:waypoint x="170" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RB_Mgr_Gw_di" bpmnElement="Flow_RB_Mgr_Gw">
+        <di:waypoint x="330" y="180"/><di:waypoint x="370" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RB_Mgr_OK_di" bpmnElement="Flow_RB_Mgr_OK">
+        <di:waypoint x="420" y="180"/><di:waypoint x="470" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RB_Mgr_No_di" bpmnElement="Flow_RB_Mgr_No">
+        <di:waypoint x="395" y="205"/><di:waypoint x="395" y="308"/><di:waypoint x="530" y="308"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RB_Fin_Gw_di" bpmnElement="Flow_RB_Fin_Gw">
+        <di:waypoint x="630" y="180"/><di:waypoint x="670" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RB_Fin_OK_di" bpmnElement="Flow_RB_Fin_OK">
+        <di:waypoint x="720" y="180"/><di:waypoint x="770" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RB_Fin_No_di" bpmnElement="Flow_RB_Fin_No">
+        <di:waypoint x="695" y="205"/><di:waypoint x="695" y="308"/><di:waypoint x="566" y="308"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RB_Disb_End_di" bpmnElement="Flow_RB_Disb_End">
+        <di:waypoint x="930" y="180"/><di:waypoint x="980" y="180"/>
+      </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>

@@ -67,10 +67,13 @@ export async function GET() {
             active: true,
           },
         })
-      } else if (!existing.forms) {
+      } else if (!existing.forms || !existing.xml?.includes('BPMNEdge')) {
         await prisma.workflowDefinition.update({
           where: { id: existing.id },
-          data: { forms: def.forms },
+          data: {
+            ...(!existing.forms ? { forms: def.forms } : {}),
+            ...(!existing.xml?.includes('BPMNEdge') ? { xml: def.xml } : {}),
+          },
         })
       }
     }

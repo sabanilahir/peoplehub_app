@@ -64,6 +64,36 @@ export const MANPOWER_REQUEST_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       <bpmndi:BPMNShape id="Gateway_Director_di" bpmnElement="Gateway_Director" isMarkerVisible="true"><dc:Bounds x="970" y="155" width="50" height="50"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Approved_di" bpmnElement="End_Approved"><dc:Bounds x="1080" y="162" width="36" height="36"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Rejected_di" bpmnElement="End_Rejected"><dc:Bounds x="670" y="300" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_MP_Start_di" bpmnElement="Flow_MP_Start">
+        <di:waypoint x="116" y="180"/><di:waypoint x="170" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_Div_Gw_di" bpmnElement="Flow_MP_Div_Gw">
+        <di:waypoint x="330" y="180"/><di:waypoint x="370" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_Div_OK_di" bpmnElement="Flow_MP_Div_OK">
+        <di:waypoint x="420" y="180"/><di:waypoint x="470" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_Div_No_di" bpmnElement="Flow_MP_Div_No">
+        <di:waypoint x="395" y="205"/><di:waypoint x="395" y="318"/><di:waypoint x="670" y="318"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_HR_Gw_di" bpmnElement="Flow_MP_HR_Gw">
+        <di:waypoint x="630" y="180"/><di:waypoint x="670" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_HR_OK_di" bpmnElement="Flow_MP_HR_OK">
+        <di:waypoint x="720" y="180"/><di:waypoint x="770" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_HR_No_di" bpmnElement="Flow_MP_HR_No">
+        <di:waypoint x="695" y="205"/><di:waypoint x="695" y="252"/><di:waypoint x="688" y="252"/><di:waypoint x="688" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_Dir_Gw_di" bpmnElement="Flow_MP_Dir_Gw">
+        <di:waypoint x="930" y="180"/><di:waypoint x="970" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_Dir_OK_di" bpmnElement="Flow_MP_Dir_OK">
+        <di:waypoint x="1020" y="180"/><di:waypoint x="1080" y="180"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_MP_Dir_No_di" bpmnElement="Flow_MP_Dir_No">
+        <di:waypoint x="995" y="205"/><di:waypoint x="995" y="318"/><di:waypoint x="706" y="318"/>
+      </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>
