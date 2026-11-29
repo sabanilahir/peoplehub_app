@@ -338,6 +338,9 @@ export const DEFAULT_REIMBURSEMENT_FORMS = {
 }
 
 export { OVERTIME_REQUEST_BPMN, DEFAULT_OVERTIME_FORMS } from '@/lib/flowable/definitions/overtimeRequestBpmn'
+export { PETTY_CASH_BPMN_XML as PETTY_CASH_BPMN, DEFAULT_PETTY_CASH_FORMS } from '@/lib/flowable/definitions/pettyCashRequestBpmn'
+export { REIMBURSEMENT_BPMN_XML as REIMBURSEMENT_BPM_BPMN, DEFAULT_REIMBURSEMENT_BPM_FORMS } from '@/lib/flowable/definitions/reimbursementRequestBpmn'
+export { MANPOWER_REQUEST_BPMN_XML as MANPOWER_REQUEST_BPMN, DEFAULT_MANPOWER_FORMS } from '@/lib/flowable/definitions/manpowerRequestBpmn'
 
 const BpmnDesigner = forwardRef(function BpmnDesigner(
   {

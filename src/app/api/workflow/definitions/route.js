@@ -4,27 +4,75 @@ import {
   OVERTIME_REQUEST_BPMN_XML,
   DEFAULT_OVERTIME_FORMS,
 } from '@/lib/flowable/definitions/overtimeRequestBpmn'
+import {
+  PETTY_CASH_BPMN_XML,
+  DEFAULT_PETTY_CASH_FORMS,
+} from '@/lib/flowable/definitions/pettyCashRequestBpmn'
+import {
+  REIMBURSEMENT_BPMN_XML,
+  DEFAULT_REIMBURSEMENT_BPM_FORMS,
+} from '@/lib/flowable/definitions/reimbursementRequestBpmn'
+import {
+  MANPOWER_REQUEST_BPMN_XML,
+  DEFAULT_MANPOWER_FORMS,
+} from '@/lib/flowable/definitions/manpowerRequestBpmn'
 
 const prisma = new PrismaClient()
 
+const DEFAULT_DEFINITIONS = [
+  {
+    key: 'overtime-request-process',
+    name: 'Persetujuan Lembur Karyawan',
+    xml: OVERTIME_REQUEST_BPMN_XML,
+    forms: DEFAULT_OVERTIME_FORMS,
+    description: 'Alur persetujuan lembur karyawan oleh Atasan Langsung (MSS) dan Verifikasi HR Payroll (HO Calculator & Odoo).',
+  },
+  {
+    key: 'petty-cash-process',
+    name: 'Pengajuan & Approval Petty Cash (GA & Sales)',
+    xml: PETTY_CASH_BPMN_XML,
+    forms: DEFAULT_PETTY_CASH_FORMS,
+    description: 'Workflow pengajuan kas kecil operasional GA (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept dengan pemotongan saldo otomatis.',
+  },
+  {
+    key: 'reimbursement-process',
+    name: 'Klaim & Approval Reimbursement (Potong Saldo)',
+    xml: REIMBURSEMENT_BPMN_XML,
+    forms: DEFAULT_REIMBURSEMENT_BPM_FORMS,
+    description: 'Workflow klaim reimbursement karyawan yang terhubung ke pengurangan pemakaian saldo Petty Cash GA/Sales.',
+  },
+  {
+    key: 'manpower-request-process',
+    name: 'Permintaan SDM (Manpower Request)',
+    xml: MANPOWER_REQUEST_BPMN_XML,
+    forms: DEFAULT_MANPOWER_FORMS,
+    description: 'Workflow pengajuan penambahan atau penggantian SDM lintas divisi (Div/Dept Head -> HRD/TA -> Director).',
+  },
+]
+
 export async function GET() {
   try {
-    // Ensure default overtime process definition is registered
-    const overtimeExists = await prisma.workflowDefinition.findFirst({
-      where: { key: 'overtime-request-process' },
-    })
-
-    if (!overtimeExists) {
-      await prisma.workflowDefinition.create({
-        data: {
-          name: 'Persetujuan Lembur Karyawan',
-          key: 'overtime-request-process',
-          xml: OVERTIME_REQUEST_BPMN_XML,
-          forms: DEFAULT_OVERTIME_FORMS,
-          description: 'Alur persetujuan lembur karyawan oleh Atasan Langsung (MSS) dan Verifikasi HR Payroll (HO Calculator & Odoo).',
-          active: true,
-        },
+    for (const def of DEFAULT_DEFINITIONS) {
+      const existing = await prisma.workflowDefinition.findFirst({
+        where: { key: def.key },
       })
+      if (!existing) {
+        await prisma.workflowDefinition.create({
+          data: {
+            name: def.name,
+            key: def.key,
+            xml: def.xml,
+            forms: def.forms,
+            description: def.description,
+            active: true,
+          },
+        })
+      } else if (!existing.forms) {
+        await prisma.workflowDefinition.update({
+          where: { id: existing.id },
+          data: { forms: def.forms },
+        })
+      }
     }
 
     const definitions = await prisma.workflowDefinition.findMany({

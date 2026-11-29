@@ -9,9 +9,15 @@ import {
   LEAVE_REQUEST_BPMN,
   OVERTIME_REQUEST_BPMN,
   REIMBURSEMENT_BPMN,
+  PETTY_CASH_BPMN,
+  REIMBURSEMENT_BPM_BPMN,
+  MANPOWER_REQUEST_BPMN,
   DEFAULT_LEAVE_FORMS,
   DEFAULT_OVERTIME_FORMS,
   DEFAULT_REIMBURSEMENT_FORMS,
+  DEFAULT_PETTY_CASH_FORMS,
+  DEFAULT_REIMBURSEMENT_BPM_FORMS,
+  DEFAULT_MANPOWER_FORMS,
 } from '@/components/workflow/BpmnDesigner'
 
 const BpmnDesigner = dynamic(() => import('@/components/workflow/BpmnDesigner'), {
@@ -57,6 +63,12 @@ function WorkflowDesignerContent() {
             setSelectedTemplate('overtime')
           } else if (def.key === 'expense-reimbursement') {
             setSelectedTemplate('reimbursement')
+          } else if (def.key === 'petty-cash-process') {
+            setSelectedTemplate('petty_cash')
+          } else if (def.key === 'reimbursement-process') {
+            setSelectedTemplate('reimbursement_bpm')
+          } else if (def.key === 'manpower-request-process') {
+            setSelectedTemplate('manpower')
           } else {
             setSelectedTemplate('custom')
           }
@@ -95,6 +107,21 @@ function WorkflowDesignerContent() {
       setKey('expense-reimbursement')
       setFormsCount(Object.keys(DEFAULT_REIMBURSEMENT_FORMS).length)
       designerRef.current?.loadXml(REIMBURSEMENT_BPMN, DEFAULT_REIMBURSEMENT_FORMS)
+    } else if (tmpl === 'petty_cash') {
+      setName('Pengajuan & Approval Petty Cash (GA & Sales)')
+      setKey('petty-cash-process')
+      setFormsCount(Object.keys(DEFAULT_PETTY_CASH_FORMS).length)
+      designerRef.current?.loadXml(PETTY_CASH_BPMN, DEFAULT_PETTY_CASH_FORMS)
+    } else if (tmpl === 'reimbursement_bpm') {
+      setName('Klaim & Approval Reimbursement (Potong Saldo)')
+      setKey('reimbursement-process')
+      setFormsCount(Object.keys(DEFAULT_REIMBURSEMENT_BPM_FORMS).length)
+      designerRef.current?.loadXml(REIMBURSEMENT_BPM_BPMN, DEFAULT_REIMBURSEMENT_BPM_FORMS)
+    } else if (tmpl === 'manpower') {
+      setName('Permintaan SDM (Manpower Request)')
+      setKey('manpower-request-process')
+      setFormsCount(Object.keys(DEFAULT_MANPOWER_FORMS).length)
+      designerRef.current?.loadXml(MANPOWER_REQUEST_BPMN, DEFAULT_MANPOWER_FORMS)
     } else {
       setName('New Process')
       setKey('new-process')
@@ -287,6 +314,9 @@ function WorkflowDesignerContent() {
             <option value="leave">📑 Pengajuan Cuti Karyawan</option>
             <option value="overtime">⏱️ Persetujuan Lembur Karyawan</option>
             <option value="reimbursement">💳 Klaim Reimbursement Biaya</option>
+            <option value="petty_cash">💵 Pengajuan Petty Cash (GA &amp; Sales)</option>
+            <option value="reimbursement_bpm">🧾 Klaim Reimbursement (Potong Saldo Petty Cash)</option>
+            <option value="manpower">👥 Permintaan SDM (Manpower Request)</option>
             <option value="blank">⚪ Blank Process (Mulai dari Nol)</option>
             {selectedTemplate === 'custom' && <option value="custom">⚙️ Kustom (Dari Database)</option>}
           </select>

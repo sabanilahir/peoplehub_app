@@ -60,3 +60,57 @@ export const PETTY_CASH_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>
 `;
+
+export const DEFAULT_PETTY_CASH_FORMS = {
+  StartEvent_PettyCash: {
+    elementId: 'StartEvent_PettyCash',
+    elementName: 'Pengajuan Petty Cash',
+    elementType: 'bpmn:StartEvent',
+    title: 'Formulir Pengajuan Petty Cash (GA & Sales)',
+    description: 'Diisi oleh pemohon operasional GA atau Sales Dept',
+    decisionType: 'none',
+    fields: [
+      { id: 'department', label: 'Departemen', type: 'dropdown', required: true, options: 'GA, SALES' },
+      { id: 'category', label: 'Kategori Keperluan', type: 'dropdown', required: true, options: 'Servis Mobil, Bayar Orang / Jasa, Operasional Sales, BBM & Tol, Perlengkapan Kantor, Lainnya' },
+      { id: 'title', label: 'Judul Keperluan', type: 'text', required: true },
+      { id: 'amount', label: 'Nominal (Rp)', type: 'number', required: true },
+      { id: 'vehiclePlate', label: 'No. Polisi (Khusus Servis Mobil)', type: 'text', required: false },
+      { id: 'neededDate', label: 'Tanggal Dibutuhkan', type: 'date', required: true },
+      { id: 'description', label: 'Rincian Keterangan', type: 'textarea', required: false },
+    ],
+  },
+  Task_DeptHead: {
+    elementId: 'Task_DeptHead',
+    elementName: 'Approval Dept Head (GA / Sales)',
+    elementType: 'bpmn:UserTask',
+    title: 'Persetujuan Kepala Departemen',
+    description: 'Validasi urgensi dan keperluan operasional departemen',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Catatan Dept Head', type: 'textarea', required: false },
+    ],
+  },
+  Task_FinanceVerify: {
+    elementId: 'Task_FinanceVerify',
+    elementName: 'Verifikasi Finance',
+    elementType: 'bpmn:UserTask',
+    title: 'Verifikasi Finance & Saldo Petty Cash',
+    description: 'Cek kesesuaian nominal dan saldo kas kecil departemen',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Catatan Finance', type: 'textarea', required: false },
+    ],
+  },
+  Task_Disbursement: {
+    elementId: 'Task_Disbursement',
+    elementName: 'Pencairan Dana & Potong Saldo',
+    elementType: 'bpmn:UserTask',
+    title: 'Pencairan Dana Petty Cash',
+    description: 'Konfirmasi pencairan dana dan pemotongan saldo PettyCashFund',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Bukti / Referensi Pencairan', type: 'text', required: false },
+    ],
+  },
+};
+

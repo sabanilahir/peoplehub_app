@@ -68,3 +68,57 @@ export const MANPOWER_REQUEST_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>
 `;
+
+export const DEFAULT_MANPOWER_FORMS = {
+  StartEvent_Manpower: {
+    elementId: 'StartEvent_Manpower',
+    elementName: 'Pengajuan Permintaan SDM',
+    elementType: 'bpmn:StartEvent',
+    title: 'Formulir Permintaan SDM (Manpower Request)',
+    description: 'Pengajuan penambahan atau penggantian SDM lintas divisi',
+    decisionType: 'none',
+    fields: [
+      { id: 'division', label: 'Divisi', type: 'text', required: true },
+      { id: 'department', label: 'Departemen', type: 'text', required: false },
+      { id: 'positionTitle', label: 'Nama Posisi / Jabatan', type: 'text', required: true },
+      { id: 'headcount', label: 'Jumlah Kebutuhan (Orang)', type: 'number', required: true },
+      { id: 'employmentType', label: 'Status Kepegawaian', type: 'dropdown', required: true, options: 'PKWTT / Tetap, PKWT / Kontrak, Magang / Freelance, Outsource' },
+      { id: 'requestReason', label: 'Alasan Permintaan', type: 'dropdown', required: true, options: 'Penambahan Baru (Expansion), Penggantian Resign (Replacement), Proyek Khusus' },
+      { id: 'justification', label: 'Justifikasi Kebutuhan', type: 'textarea', required: false },
+    ],
+  },
+  Task_DivHead: {
+    elementId: 'Task_DivHead',
+    elementName: 'Approval Division / Dept Head',
+    elementType: 'bpmn:UserTask',
+    title: 'Persetujuan Kepala Divisi / Departemen',
+    description: 'Validasi kebutuhan tim dan beban kerja oleh kepala divisi',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Catatan Division Head', type: 'textarea', required: false },
+    ],
+  },
+  Task_HRD: {
+    elementId: 'Task_HRD',
+    elementName: 'Review HRD / Talent Acquisition',
+    elementType: 'bpmn:UserTask',
+    title: 'Review MPP & Kesiapan Rekrutmen (HRD)',
+    description: 'Validasi struktur organisasi, MPP, dan kesiapan rekrutmen',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Catatan HRD / TA', type: 'textarea', required: false },
+    ],
+  },
+  Task_Director: {
+    elementId: 'Task_Director',
+    elementName: 'Final Approval Director',
+    elementType: 'bpmn:UserTask',
+    title: 'Persetujuan Akhir Direksi',
+    description: 'Otorisasi akhir untuk membuka Job Requisition di modul Recruitment',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Catatan Direksi', type: 'textarea', required: false },
+    ],
+  },
+};
+

@@ -60,3 +60,57 @@ export const REIMBURSEMENT_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>
 `;
+
+export const DEFAULT_REIMBURSEMENT_BPM_FORMS = {
+  StartEvent_Reimbursement: {
+    elementId: 'StartEvent_Reimbursement',
+    elementName: 'Pengajuan Reimbursement',
+    elementType: 'bpmn:StartEvent',
+    title: 'Formulir Klaim Reimbursement (Terhubung ke Petty Cash)',
+    description: 'Diisi oleh karyawan dengan pilihan sumber dana Potong Petty Cash atau Transfer Finance',
+    decisionType: 'none',
+    fields: [
+      { id: 'category', label: 'Kategori Klaim', type: 'dropdown', required: true, options: 'Servis / BBM, Operasional Lapangan, Transport & Akomodasi, Kesehatan, Perlengkapan Kerja, Lainnya' },
+      { id: 'title', label: 'Judul Klaim', type: 'text', required: true },
+      { id: 'amount', label: 'Nominal (Rp)', type: 'number', required: true },
+      { id: 'fundingSource', label: 'Sumber Dana', type: 'dropdown', required: true, options: 'POTONG_PETTY_CASH, TRANSFER_FINANCE' },
+      { id: 'pettyCashDepartment', label: 'Potong Saldo Petty Cash Dept', type: 'dropdown', required: false, options: 'GA, SALES' },
+      { id: 'expenseDate', label: 'Tanggal Transaksi', type: 'date', required: true },
+      { id: 'description', label: 'Keterangan / No. Nota', type: 'textarea', required: false },
+    ],
+  },
+  Task_Manager: {
+    elementId: 'Task_Manager',
+    elementName: 'Approval Atasan Langsung',
+    elementType: 'bpmn:UserTask',
+    title: 'Persetujuan Atasan Langsung',
+    description: 'Validasi pengeluaran operasional oleh atasan pemohon',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Catatan Atasan', type: 'textarea', required: false },
+    ],
+  },
+  Task_FinanceVerify: {
+    elementId: 'Task_FinanceVerify',
+    elementName: 'Verifikasi Nota & Finance',
+    elementType: 'bpmn:UserTask',
+    title: 'Audit Nota & Sumber Dana Finance',
+    description: 'Verifikasi keabsahan nota dan penentuan pemotongan saldo Petty Cash',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Catatan Finance', type: 'textarea', required: false },
+    ],
+  },
+  Task_Disbursement: {
+    elementId: 'Task_Disbursement',
+    elementName: 'Pencairan & Pengurangan Pemakaian',
+    elementType: 'bpmn:UserTask',
+    title: 'Pencairan & Potong Saldo Pemakaian',
+    description: 'Pencairan klaim dan pemotongan saldo PettyCashFund bila sumber dana POTONG_PETTY_CASH',
+    decisionType: 'approval',
+    fields: [
+      { id: 'note', label: 'Referensi Pencairan', type: 'text', required: false },
+    ],
+  },
+};
+
