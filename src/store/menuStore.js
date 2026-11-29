@@ -320,6 +320,9 @@ export const DEFAULT_MENUS = [
   { id: 902, key: "user-workflow-my", permissionKey: "workflow_my_requests", label: "My Requests", icon: "clipboard", href: "/workflow/my-requests", parentId: 900, roles: '["*"]', order: 2, active: true },
   { id: 903, key: "user-workflow-history", permissionKey: "workflow_history", label: "History", icon: "clock", href: "/workflow/history", parentId: 900, roles: '["*"]', order: 3, active: true },
   { id: 904, key: "user-workflow-analytics", permissionKey: "workflow_analytics", label: "Analisa Workflow", icon: "trending", href: "/sysadmin/workflow/analytics", parentId: 900, roles: '["*"]', order: 4, active: true },
+  { id: 905, key: "user-workflow-petty-cash", permissionKey: "workflow_my_requests", label: "Petty Cash", icon: "coins", href: "/workflow/petty-cash", parentId: 900, roles: '["*"]', order: 5, active: true },
+  { id: 906, key: "user-workflow-reimbursement", permissionKey: "workflow_my_requests", label: "Reimbursement", icon: "fileText", href: "/workflow/reimbursement", parentId: 900, roles: '["*"]', order: 6, active: true },
+  { id: 907, key: "user-workflow-manpower", permissionKey: "workflow_my_requests", label: "Permintaan SDM", icon: "users", href: "/workflow/manpower", parentId: 900, roles: '["*"]', order: 7, active: true },
 ]
 
 function parseRoles(str) {

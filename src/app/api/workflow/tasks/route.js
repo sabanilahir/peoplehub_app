@@ -406,6 +406,131 @@ export async function GET(req) {
       }
     })
 
+    // 6. Petty Cash, Reimbursement & Manpower Request (BPM Engine)
+    const wfStatusFilter =
+      statusParam === 'open'
+        ? { in: ['Pending', 'Approved'] }
+        : statusParam === 'completed'
+          ? { in: ['Disbursed', 'Fulfilled', 'Rejected'] }
+          : undefined
+
+    const [pcRows, rbRows, mpRows] = await Promise.all([
+      prisma.pettyCashRequest.findMany({
+        where: wfStatusFilter ? { status: statusParam === 'open' ? { in: ['Pending', 'Approved'] } : { in: ['Disbursed', 'Rejected'] } } : {},
+        orderBy: { id: 'desc' },
+      }),
+      prisma.reimbursementRequest.findMany({
+        where: wfStatusFilter ? { status: statusParam === 'open' ? { in: ['Pending', 'Approved'] } : { in: ['Disbursed', 'Rejected'] } } : {},
+        orderBy: { id: 'desc' },
+      }),
+      prisma.manpowerRequest.findMany({
+        where: statusParam === 'open' ? { status: 'Pending' } : statusParam === 'completed' ? { status: { in: ['Approved', 'Fulfilled', 'Rejected'] } } : {},
+        orderBy: { id: 'desc' },
+      }),
+    ])
+
+    const pettyCashTasks = pcRows.map((pc) => {
+      const steps = Array.isArray(pc.steps) ? pc.steps : []
+      const pendingStep = steps.find((s) => s.status === 'Pending')
+      const isPending = pc.status === 'Pending' || pc.status === 'Approved'
+      return {
+        id: `petty_cash-${pc.id}`,
+        taskId: pc.id,
+        isFlowable: Boolean(pc.flowableProcessInstanceId),
+        category: 'petty_cash',
+        type: `Petty Cash (${pc.department})`,
+        title: `${pc.requestNumber} · ${pc.title}`,
+        applicantName: pc.requesterName,
+        applicantNik: pc.requesterNik || '-',
+        applicantDept: pc.department,
+        applicantPosition: pc.category,
+        leaveType: pc.category,
+        startDate: pc.neededDate || '-',
+        endDate: pc.neededDate || '-',
+        durationText: `Rp ${Number(pc.amount || 0).toLocaleString('id-ID')}`,
+        note: `${pc.description || '-'}${pc.vehiclePlate ? ` · Plat: ${pc.vehiclePlate}` : ''}`,
+        attachment: pc.attachmentName || null,
+        status: isPending ? 'Pending' : pc.status === 'Disbursed' ? 'Approved' : pc.status,
+        currentStep: pendingStep?.label || pc.status,
+        currentLevel: pc.currentStep || 1,
+        totalLevels: steps.length || 3,
+        steps,
+        payrollImpact: `Potong Saldo Petty Cash ${pc.department} (Rp ${Number(pc.amount || 0).toLocaleString('id-ID')})`,
+        payrollTone: 'amber',
+        canApprove: isPending,
+        createdAt: pc.createdAt,
+      }
+    })
+
+    const reimbursementTasks = rbRows.map((rb) => {
+      const steps = Array.isArray(rb.steps) ? rb.steps : []
+      const pendingStep = steps.find((s) => s.status === 'Pending')
+      const isPending = rb.status === 'Pending' || rb.status === 'Approved'
+      return {
+        id: `reimbursement-${rb.id}`,
+        taskId: rb.id,
+        isFlowable: Boolean(rb.flowableProcessInstanceId),
+        category: 'reimbursement',
+        type: 'Reimbursement',
+        title: `${rb.requestNumber} · ${rb.title}`,
+        applicantName: rb.requesterName,
+        applicantNik: rb.requesterNik || '-',
+        applicantDept: rb.department || '-',
+        applicantPosition: rb.category,
+        leaveType: rb.category,
+        startDate: rb.expenseDate || '-',
+        endDate: rb.expenseDate || '-',
+        durationText: `Rp ${Number(rb.amount || 0).toLocaleString('id-ID')}`,
+        note: rb.description || '-',
+        attachment: rb.attachmentName || null,
+        status: isPending ? 'Pending' : rb.status === 'Disbursed' ? 'Approved' : rb.status,
+        currentStep: pendingStep?.label || rb.status,
+        currentLevel: rb.currentStep || 1,
+        totalLevels: steps.length || 3,
+        steps,
+        payrollImpact:
+          rb.fundingSource === 'POTONG_PETTY_CASH'
+            ? `Potong Saldo Petty Cash ${rb.pettyCashDepartment || 'GA'} (Rp ${Number(rb.amount || 0).toLocaleString('id-ID')})`
+            : `Transfer Finance (Rp ${Number(rb.amount || 0).toLocaleString('id-ID')})`,
+        payrollTone: rb.fundingSource === 'POTONG_PETTY_CASH' ? 'amber' : 'blue',
+        canApprove: isPending,
+        createdAt: rb.createdAt,
+      }
+    })
+
+    const manpowerTasks = mpRows.map((mp) => {
+      const steps = Array.isArray(mp.steps) ? mp.steps : []
+      const pendingStep = steps.find((s) => s.status === 'Pending')
+      const isPending = mp.status === 'Pending'
+      return {
+        id: `manpower-${mp.id}`,
+        taskId: mp.id,
+        isFlowable: Boolean(mp.flowableProcessInstanceId),
+        category: 'manpower',
+        type: 'Permintaan SDM',
+        title: `${mp.requestNumber} · ${mp.positionTitle} (${mp.headcount} org)`,
+        applicantName: mp.requesterName,
+        applicantNik: '-',
+        applicantDept: `${mp.division || ''} / ${mp.department || ''}`.replace(/^ \/ | \/ $/g, '') || '-',
+        applicantPosition: mp.employmentType,
+        leaveType: mp.requestReason,
+        startDate: mp.targetJoinDate || '-',
+        endDate: mp.targetJoinDate || '-',
+        durationText: `${mp.headcount} Orang · ${mp.priority}`,
+        note: mp.justification || mp.jobDescription || '-',
+        attachment: null,
+        status: isPending ? 'Pending' : mp.status === 'Fulfilled' ? 'Approved' : mp.status,
+        currentStep: pendingStep?.label || mp.status,
+        currentLevel: mp.currentStep || 1,
+        totalLevels: steps.length || 3,
+        steps,
+        payrollImpact: `Kebutuhan ${mp.headcount} Headcount (${mp.division || mp.department || 'Divisi'})`,
+        payrollTone: 'indigo',
+        canApprove: isPending,
+        createdAt: mp.createdAt,
+      }
+    })
+
     // Gabungkan seluruh pengajuan
     const allLeaveTasks = [...flowableTasks, ...leaveTasks]
 
@@ -414,8 +539,14 @@ export async function GET(req) {
       combinedTasks = allLeaveTasks
     } else if (categoryParam === 'overtime') {
       combinedTasks = overtimeTasks
+    } else if (categoryParam === 'petty_cash') {
+      combinedTasks = pettyCashTasks
+    } else if (categoryParam === 'reimbursement') {
+      combinedTasks = reimbursementTasks
+    } else if (categoryParam === 'manpower') {
+      combinedTasks = manpowerTasks
     } else {
-      combinedTasks = [...allLeaveTasks, ...overtimeTasks]
+      combinedTasks = [...allLeaveTasks, ...overtimeTasks, ...pettyCashTasks, ...reimbursementTasks, ...manpowerTasks]
     }
 
     // Urutkan tugas terbaru di atas

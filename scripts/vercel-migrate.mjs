@@ -250,6 +250,30 @@ async function bootstrapOffboardingMenusAndRoles() {
       })
     }
 
+    const wfParent = await p.menuItem.findFirst({ where: { key: 'user-workflow' } })
+    if (wfParent) {
+      const wfItems = [
+        { key: 'user-workflow-petty-cash', label: 'Petty Cash', icon: 'coins', href: '/workflow/petty-cash', order: 5 },
+        { key: 'user-workflow-reimbursement', label: 'Reimbursement', icon: 'fileText', href: '/workflow/reimbursement', order: 6 },
+        { key: 'user-workflow-manpower', label: 'Permintaan SDM', icon: 'users', href: '/workflow/manpower', order: 7 },
+      ]
+      for (const wfi of wfItems) {
+        await p.menuItem.upsert({
+          where: { key: wfi.key },
+          update: {
+            label: wfi.label, icon: wfi.icon, href: wfi.href,
+            parentId: wfParent.id, roles: JSON.stringify(['*']), departments: JSON.stringify(['*']),
+            order: wfi.order, active: true,
+          },
+          create: {
+            key: wfi.key, label: wfi.label, icon: wfi.icon, href: wfi.href,
+            parentId: wfParent.id, roles: JSON.stringify(['*']), departments: JSON.stringify(['*']),
+            order: wfi.order, active: true,
+          },
+        })
+      }
+    }
+
     const essKeys = ['ess_profile','ess_clock','ess_calendar','ess_attendance','ess_leave_apply','ess_leave_balance','ess_payslip','ess_overtime','ess_onboarding','ess_offboarding','ess_livestream','ess_performance','ess_pip','ess_warnings']
     const mssKeys = ['mss_attendance','mss_leave','mss_performance','mss_talent','mss_approve_overtime','mss_offboarding']
     const workflowKeys = ['workflow_tasks','workflow_my_requests','workflow_history']

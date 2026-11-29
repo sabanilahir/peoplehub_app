@@ -69,18 +69,25 @@ export default function MyRequestsPage() {
       {/* Filter Tabs */}
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         {/* Category Filters */}
-        <div className="flex items-center gap-2">
-          {['all', 'leave', 'overtime'].map((cat) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'all', label: 'Semua Kategori' },
+            { id: 'leave', label: 'Cuti / Izin' },
+            { id: 'overtime', label: 'Lembur' },
+            { id: 'petty_cash', label: 'Petty Cash' },
+            { id: 'reimbursement', label: 'Reimbursement' },
+            { id: 'manpower', label: 'Permintaan SDM' },
+          ].map((cat) => (
             <button
-              key={cat}
-              onClick={() => setFilterCategory(cat)}
+              key={cat.id}
+              onClick={() => setFilterCategory(cat.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                filterCategory === cat
+                filterCategory === cat.id
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              {cat === 'all' ? 'Semua Kategori' : cat === 'leave' ? 'Cuti / Izin' : 'Lembur'}
+              {cat.label}
             </button>
           ))}
         </div>

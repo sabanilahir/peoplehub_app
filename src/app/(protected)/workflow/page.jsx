@@ -69,6 +69,68 @@ export default function WorkflowPage() {
         </Link>
       </div>
 
+      {/* Operational & HR BPM Workflows */}
+      <div>
+        <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3">
+          Workflow Operasional &amp; SDM (BPM Engine)
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Link
+            href="/workflow/petty-cash"
+            className="group block bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-xl hover:border-emerald-400 transition"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className="text-4xl p-3 bg-emerald-50 rounded-2xl group-hover:scale-105 transition">💵</div>
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
+                GA &amp; Sales
+              </span>
+            </div>
+            <h2 className="text-lg font-bold text-gray-900 group-hover:text-emerald-600 transition mb-1">
+              Petty Cash
+            </h2>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Pengajuan &amp; approval kas kecil operasional GA (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept dengan pemotongan saldo otomatis.
+            </p>
+          </Link>
+
+          <Link
+            href="/workflow/reimbursement"
+            className="group block bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-xl hover:border-blue-400 transition"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className="text-4xl p-3 bg-blue-50 rounded-2xl group-hover:scale-105 transition">🧾</div>
+              <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-full">
+                Potong Saldo
+              </span>
+            </div>
+            <h2 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition mb-1">
+              Reimbursement
+            </h2>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Klaim biaya operasional karyawan yang dapat dihubungkan langsung untuk mengurangi pemakaian saldo Petty Cash GA/Sales.
+            </p>
+          </Link>
+
+          <Link
+            href="/workflow/manpower"
+            className="group block bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-xl hover:border-violet-400 transition"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className="text-4xl p-3 bg-violet-50 rounded-2xl group-hover:scale-105 transition">👥</div>
+              <span className="text-xs font-bold text-violet-700 bg-violet-100 px-2.5 py-1 rounded-full">
+                Seluruh Divisi
+              </span>
+            </div>
+            <h2 className="text-lg font-bold text-gray-900 group-hover:text-violet-600 transition mb-1">
+              Permintaan SDM (Manpower)
+            </h2>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Pengajuan penambahan atau penggantian SDM lintas divisi (Div Head → HRD → Director) terhubung ke Recruitment.
+            </p>
+          </Link>
+        </div>
+      </div>
+
       {/* Quick Links & Shortcuts Section */}
       <div className="bg-gradient-to-r from-gray-50 to-blue-50/40 border border-gray-200 rounded-2xl p-6 shadow-sm">
         <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4 flex items-center gap-2">

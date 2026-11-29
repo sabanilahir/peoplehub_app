@@ -926,6 +926,136 @@ model EmployeeWarning {
   @@index([status])
 }
 
+// --- WORKFLOW: PETTY CASH, REIMBURSEMENT & MANPOWER REQUEST ---
+model PettyCashFund {
+  id                     Int               @id @default(autoincrement())
+  department             String            @unique // GA | SALES
+  departmentLabel        String            @default("")
+  plafonAmount           Float             @default(0)
+  currentBalance         Float             @default(0)
+  totalTopUp             Float             @default(0)
+  totalUsedPettyCash     Float             @default(0)
+  totalUsedReimbursement Float             @default(0)
+  updatedAt              DateTime          @updatedAt
+  ledgers                PettyCashLedger[]
+
+  @@map("petty_cash_funds")
+}
+
+model PettyCashLedger {
+  id           Int           @id @default(autoincrement())
+  fundId       Int
+  fund         PettyCashFund @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  refType      String        // TOP_UP | PETTY_CASH | REIMBURSEMENT
+  refNumber    String        @default("")
+  description  String        @default("")
+  amount       Float         // + for top-up, - for deduction
+  balanceAfter Float         @default(0)
+  actorName    String        @default("")
+  createdAt    DateTime      @default(now())
+
+  @@index([fundId])
+  @@index([refType])
+  @@map("petty_cash_ledgers")
+}
+
+model PettyCashRequest {
+  id                        Int      @id @default(autoincrement())
+  requestNumber             String   @unique
+  requesterId               Int
+  requesterName             String
+  requesterNik              String   @default("")
+  department                String   // GA | SALES
+  companyName               String   @default("")
+  category                  String   // Servis Mobil | Bayar Orang / Jasa | Operasional Sales | BBM & Tol | Lainnya
+  title                     String
+  description               String   @default("")
+  amount                    Float
+  neededDate                String   @default("")
+  vehiclePlate              String   @default("")
+  attachmentName            String   @default("")
+  status                    String   @default("Pending") // Pending | Approved | Disbursed | Rejected
+  currentStep               Int      @default(1)
+  steps                     Json     @default("[]")
+  processInstanceId         Int?
+  flowableProcessInstanceId String?
+  disbursedAt               String   @default("")
+  disbursedBy               String   @default("")
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  @@index([requesterId])
+  @@index([department])
+  @@index([status])
+  @@map("petty_cash_requests")
+}
+
+model ReimbursementRequest {
+  id                        Int      @id @default(autoincrement())
+  requestNumber             String   @unique
+  requesterId               Int
+  requesterName             String
+  requesterNik              String   @default("")
+  department                String   @default("")
+  companyName               String   @default("")
+  category                  String   // Servis / BBM | Operasional Lapangan | Transport & Akomodasi | Kesehatan | Lainnya
+  title                     String
+  description               String   @default("")
+  amount                    Float
+  expenseDate               String   @default("")
+  attachmentName            String   @default("")
+  fundingSource             String   @default("POTONG_PETTY_CASH") // POTONG_PETTY_CASH | TRANSFER_FINANCE
+  pettyCashDepartment       String   @default("GA") // GA | SALES | ""
+  status                    String   @default("Pending") // Pending | Approved | Disbursed | Rejected
+  currentStep               Int      @default(1)
+  steps                     Json     @default("[]")
+  processInstanceId         Int?
+  flowableProcessInstanceId String?
+  disbursedAt               String   @default("")
+  disbursedBy               String   @default("")
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  @@index([requesterId])
+  @@index([fundingSource])
+  @@index([status])
+  @@map("reimbursement_requests")
+}
+
+model ManpowerRequest {
+  id                        Int      @id @default(autoincrement())
+  requestNumber             String   @unique
+  requesterId               Int
+  requesterName             String
+  division                  String   @default("")
+  department                String   @default("")
+  companyName               String   @default("")
+  positionTitle             String
+  headcount                 Int      @default(1)
+  employmentType            String   @default("PKWTT / Tetap")
+  requestReason             String   @default("Penambahan Baru (Expansion)")
+  targetJoinDate            String   @default("")
+  priority                  String   @default("Normal") // Normal | Urgent
+  minEducation              String   @default("")
+  experienceYears           String   @default("")
+  salaryRange               String   @default("")
+  jobDescription            String   @default("")
+  justification             String   @default("")
+  status                    String   @default("Pending") // Pending | Approved | Fulfilled | Rejected
+  currentStep               Int      @default(1)
+  steps                     Json     @default("[]")
+  processInstanceId         Int?
+  flowableProcessInstanceId String?
+  linkedRequisitionId       Int?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  @@index([requesterId])
+  @@index([division])
+  @@index([status])
+  @@map("manpower_requests")
+}
+
 
 
 

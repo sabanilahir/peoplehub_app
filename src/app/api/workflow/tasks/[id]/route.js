@@ -1,6 +1,8 @@
 // src/app/api/workflow/tasks/[id]/route.js
 import { prisma } from '@/lib/prisma'
 import { getTask, getTaskVariables } from '@/lib/flowable/client'
+import { advanceBpmTask } from '@/lib/flowable/bpmRunner'
+import { deductPettyCashFund } from '@/lib/workflow/pettyCashLedgerHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,6 +16,15 @@ function parseTaskIdentifier(idStr) {
   }
   if (idStr.startsWith('overtime-')) {
     return { type: 'overtime', numId: Number(idStr.replace('overtime-', '')) }
+  }
+  if (idStr.startsWith('petty_cash-')) {
+    return { type: 'petty_cash', numId: Number(idStr.replace('petty_cash-', '')) }
+  }
+  if (idStr.startsWith('reimbursement-')) {
+    return { type: 'reimbursement', numId: Number(idStr.replace('reimbursement-', '')) }
+  }
+  if (idStr.startsWith('manpower-')) {
+    return { type: 'manpower', numId: Number(idStr.replace('manpower-', '')) }
   }
   return { type: 'leave', numId: Number(idStr) }
 }
@@ -376,6 +387,106 @@ export async function POST(req, { params }) {
       return Response.json({
         success: true,
         message: action === 'approve' ? 'Entri lembur disetujui dan otomatis masuk ke HO Calculator!' : 'Entri lembur ditolak.',
+        data: updated,
+      })
+    }
+
+    // 4. Proses Petty Cash / Reimbursement / Manpower via BPM Engine
+    if (type === 'petty_cash' || type === 'reimbursement' || type === 'manpower') {
+      const modelMap = {
+        petty_cash: prisma.pettyCashRequest,
+        reimbursement: prisma.reimbursementRequest,
+        manpower: prisma.manpowerRequest,
+      }
+      const record = await modelMap[type].findUnique({ where: { id: numId } })
+      if (!record) {
+        return Response.json({ success: false, error: 'Pengajuan tidak ditemukan' }, { status: 404 })
+      }
+
+      const approved = action === 'approve'
+      const steps = Array.isArray(record.steps) ? [...record.steps] : []
+      const currentIdx = Math.max(0, (record.currentStep || 1) - 1)
+      const nowIso = new Date().toISOString().slice(0, 10)
+
+      if (steps[currentIdx]) {
+        steps[currentIdx] = {
+          ...steps[currentIdx],
+          status: approved ? 'Approved' : 'Rejected',
+          actorName: approverName || 'Approver',
+          note: note || (approved ? 'Disetujui' : 'Ditolak'),
+          actedAt: nowIso,
+        }
+      }
+
+      const isLastStep = currentIdx >= steps.length - 1
+      let nextStatus = 'Pending'
+      let nextStepNum = record.currentStep || 1
+      let nextStep = null
+
+      if (!approved) {
+        nextStatus = 'Rejected'
+      } else if (isLastStep) {
+        nextStatus = type === 'manpower' ? 'Approved' : 'Disbursed'
+        nextStepNum = steps.length
+      } else {
+        nextStepNum = currentIdx + 2
+        nextStep = steps[currentIdx + 1]
+        if (nextStep) steps[currentIdx + 1] = { ...nextStep, status: 'Pending' }
+        if (type !== 'manpower' && currentIdx + 1 === steps.length - 1) {
+          nextStatus = 'Approved'
+        }
+      }
+
+      await advanceBpmTask({
+        processInstanceId: record.processInstanceId,
+        flowableProcessInstanceId: record.flowableProcessInstanceId,
+        approved,
+        actorName: approverName || 'Approver',
+        note,
+        nextTaskKey: nextStep?.taskKey || null,
+        nextTaskName: nextStep?.label || null,
+        finalStepLabel: approved ? (type === 'manpower' ? 'Disetujui' : 'Dana Cair') : 'Ditolak',
+      })
+
+      if (nextStatus === 'Disbursed') {
+        if (type === 'petty_cash') {
+          await deductPettyCashFund({
+            department: record.department,
+            refType: 'PETTY_CASH',
+            refNumber: record.requestNumber,
+            description: `[${record.category}] ${record.title}`,
+            amount: record.amount,
+            actorName: approverName || 'Approver',
+          })
+        } else if (type === 'reimbursement' && record.fundingSource === 'POTONG_PETTY_CASH') {
+          await deductPettyCashFund({
+            department: record.pettyCashDepartment || 'GA',
+            refType: 'REIMBURSEMENT',
+            refNumber: record.requestNumber,
+            description: `[Reimbursement - ${record.category}] ${record.title} (${record.requesterName})`,
+            amount: record.amount,
+            actorName: approverName || 'Approver',
+          })
+        }
+      }
+
+      const updated = await modelMap[type].update({
+        where: { id: record.id },
+        data: {
+          status: nextStatus,
+          currentStep: nextStepNum,
+          steps,
+          ...(nextStatus === 'Disbursed' ? { disbursedAt: nowIso, disbursedBy: approverName || 'Approver' } : {}),
+        },
+      })
+
+      return Response.json({
+        success: true,
+        message: approved
+          ? isLastStep
+            ? `Pengajuan ${record.requestNumber} selesai (${nextStatus}).`
+            : `Tahap ${currentIdx + 1} disetujui, diteruskan ke ${nextStep?.label || 'tahap berikutnya'}.`
+          : `Pengajuan ${record.requestNumber} ditolak.`,
         data: updated,
       })
     }

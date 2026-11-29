@@ -203,11 +203,14 @@ export default function TaskInboxPage() {
 
       {/* Filter Tabs & Search */}
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {[
             { id: 'all', label: 'Semua Tugas', count: stats.totalPending },
             { id: 'leave', label: 'Cuti & Izin', count: stats.pendingLeaves },
             { id: 'overtime', label: 'Lembur', count: stats.pendingOvertimes },
+            { id: 'petty_cash', label: 'Petty Cash', count: null },
+            { id: 'reimbursement', label: 'Reimbursement', count: null },
+            { id: 'manpower', label: 'Permintaan SDM', count: null },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -219,13 +222,15 @@ export default function TaskInboxPage() {
               }`}
             >
               <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                  category === tab.id ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700'
-                }`}
-              >
-                {tab.count}
-              </span>
+              {tab.count !== null && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                    category === tab.id ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
             </button>
           ))}
         </div>

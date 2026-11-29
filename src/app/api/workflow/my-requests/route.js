@@ -39,6 +39,13 @@ export async function GET(req) {
       orderBy: { id: 'desc' },
     })
 
+    // 3. Ambil Petty Cash, Reimbursement & Manpower Request
+    const [pettyCashList, reimbList, manpowerList] = await Promise.all([
+      prisma.pettyCashRequest.findMany({ where: { requesterId: userId }, orderBy: { id: 'desc' } }),
+      prisma.reimbursementRequest.findMany({ where: { requesterId: userId }, orderBy: { id: 'desc' } }),
+      prisma.manpowerRequest.findMany({ where: { requesterId: userId }, orderBy: { id: 'desc' } }),
+    ])
+
     const requests = [
       ...leaves.map((l) => ({
         id: `leave-${l.id}`,
@@ -76,6 +83,51 @@ export async function GET(req) {
           },
         ],
         createdAt: ot.createdAt,
+      })),
+      ...pettyCashList.map((pc) => ({
+        id: `petty_cash-${pc.id}`,
+        category: 'petty_cash',
+        typeName: `Petty Cash (${pc.department})`,
+        title: `${pc.requestNumber} · ${pc.title}`,
+        startDate: pc.neededDate,
+        endDate: pc.neededDate,
+        days: 1,
+        duration: `Rp ${Number(pc.amount || 0).toLocaleString('id-ID')}`,
+        note: pc.description || pc.category,
+        attachment: pc.attachmentName || null,
+        status: pc.status === 'Disbursed' ? 'Approved' : pc.status,
+        steps: Array.isArray(pc.steps) ? pc.steps : [],
+        createdAt: pc.createdAt,
+      })),
+      ...reimbList.map((rb) => ({
+        id: `reimbursement-${rb.id}`,
+        category: 'reimbursement',
+        typeName: `Reimbursement (${rb.fundingSource === 'POTONG_PETTY_CASH' ? `Potong PC ${rb.pettyCashDepartment}` : 'Transfer Finance'})`,
+        title: `${rb.requestNumber} · ${rb.title}`,
+        startDate: rb.expenseDate,
+        endDate: rb.expenseDate,
+        days: 1,
+        duration: `Rp ${Number(rb.amount || 0).toLocaleString('id-ID')}`,
+        note: rb.description || rb.category,
+        attachment: rb.attachmentName || null,
+        status: rb.status === 'Disbursed' ? 'Approved' : rb.status,
+        steps: Array.isArray(rb.steps) ? rb.steps : [],
+        createdAt: rb.createdAt,
+      })),
+      ...manpowerList.map((mp) => ({
+        id: `manpower-${mp.id}`,
+        category: 'manpower',
+        typeName: `Permintaan SDM (${mp.division || mp.department || 'Divisi'})`,
+        title: `${mp.requestNumber} · ${mp.positionTitle} (${mp.headcount} org)`,
+        startDate: mp.targetJoinDate || '-',
+        endDate: mp.targetJoinDate || '-',
+        days: mp.headcount,
+        duration: `${mp.headcount} Orang · ${mp.employmentType}`,
+        note: mp.justification || mp.requestReason,
+        attachment: null,
+        status: mp.status === 'Fulfilled' ? 'Approved' : mp.status,
+        steps: Array.isArray(mp.steps) ? mp.steps : [],
+        createdAt: mp.createdAt,
       })),
     ]
 

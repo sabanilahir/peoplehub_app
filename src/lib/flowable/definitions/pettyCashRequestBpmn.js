@@ -1,0 +1,62 @@
+export const PETTY_CASH_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:flowable="http://flowable.org/bpmn"
+                  id="Definitions_PettyCash"
+                  targetNamespace="http://flowable.org/bpmn20">
+  <bpmn:process id="petty-cash-process" name="Pengajuan &amp; Approval Petty Cash (GA &amp; Sales)" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_PettyCash" name="Pengajuan Petty Cash"/>
+    <bpmn:sequenceFlow id="Flow_PC_Start" sourceRef="StartEvent_PettyCash" targetRef="Task_DeptHead"/>
+
+    <bpmn:userTask id="Task_DeptHead" name="Approval Dept Head (GA / Sales)"
+                   flowable:candidateGroups="manager,supervisor,hr_manager,superadmin">
+      <bpmn:documentation>Persetujuan Kepala Departemen GA atau Sales atas kebutuhan operasional petty cash.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_PC_DeptHead_Gw" sourceRef="Task_DeptHead" targetRef="Gateway_DeptHead"/>
+    <bpmn:exclusiveGateway id="Gateway_DeptHead" name="Keputusan Dept Head"/>
+    <bpmn:sequenceFlow id="Flow_PC_DeptHead_OK" name="Disetujui" sourceRef="Gateway_DeptHead" targetRef="Task_FinanceVerify">
+      <bpmn:conditionExpression>\${approved == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_PC_DeptHead_No" name="Ditolak" sourceRef="Gateway_DeptHead" targetRef="End_Rejected">
+      <bpmn:conditionExpression>\${approved == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <bpmn:userTask id="Task_FinanceVerify" name="Verifikasi Finance"
+                   flowable:candidateGroups="hr_manager,admin,superadmin">
+      <bpmn:documentation>Verifikasi nominal, bukti/estimasi, dan ketersediaan saldo Petty Cash departemen.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_PC_Fin_Gw" sourceRef="Task_FinanceVerify" targetRef="Gateway_Finance"/>
+    <bpmn:exclusiveGateway id="Gateway_Finance" name="Keputusan Finance"/>
+    <bpmn:sequenceFlow id="Flow_PC_Fin_OK" name="Disetujui" sourceRef="Gateway_Finance" targetRef="Task_Disbursement">
+      <bpmn:conditionExpression>\${approved == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_PC_Fin_No" name="Ditolak" sourceRef="Gateway_Finance" targetRef="End_Rejected">
+      <bpmn:conditionExpression>\${approved == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+    <bpmn:userTask id="Task_Disbursement" name="Pencairan Dana &amp; Potong Saldo"
+                   flowable:candidateGroups="hr_manager,admin,superadmin">
+      <bpmn:documentation>Pencairan dana petty cash dan pemotongan saldo PettyCashFund secara otomatis.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_PC_Disb_End" sourceRef="Task_Disbursement" targetRef="End_Disbursed"/>
+
+    <bpmn:endEvent id="End_Disbursed" name="Dana Cair (Saldo Terpotong)"/>
+    <bpmn:endEvent id="End_Rejected" name="Pengajuan Ditolak"/>
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_PettyCash">
+    <bpmndi:BPMNPlane id="BPMNPlane_PettyCash" bpmnElement="petty-cash-process">
+      <bpmndi:BPMNShape id="StartEvent_PettyCash_di" bpmnElement="StartEvent_PettyCash"><dc:Bounds x="80" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DeptHead_di" bpmnElement="Task_DeptHead"><dc:Bounds x="170" y="140" width="160" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DeptHead_di" bpmnElement="Gateway_DeptHead" isMarkerVisible="true"><dc:Bounds x="370" y="155" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FinanceVerify_di" bpmnElement="Task_FinanceVerify"><dc:Bounds x="470" y="140" width="160" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Finance_di" bpmnElement="Gateway_Finance" isMarkerVisible="true"><dc:Bounds x="670" y="155" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Disbursement_di" bpmnElement="Task_Disbursement"><dc:Bounds x="770" y="140" width="160" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Disbursed_di" bpmnElement="End_Disbursed"><dc:Bounds x="980" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Rejected_di" bpmnElement="End_Rejected"><dc:Bounds x="530" y="290" width="36" height="36"/></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
+`;
