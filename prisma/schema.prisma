@@ -883,6 +883,49 @@ model ThrReport {
   @@index([status])
 }
 
+// ─── Disciplinary & Warning Letters (Pasal 39 & 40) ──────────────────────────
+model WarningRule {
+  id             Int      @id @default(autoincrement())
+  code           String   @unique // e.g. P39-2A, P40-1-01, P40-4-01
+  level          String   // TEGURAN | SP1 | SP2 | SP3 | SPPT
+  pasal          String   // Pasal 39 | Pasal 40 Ayat 1 | ...
+  title          String
+  description    String
+  validityMonths Int      @default(6) // 3 for TEGURAN, 6 for SP1/SP2/SP3/SPPT
+  autoRuleKey    String?  // LATE_2X_MONTH | ABSENT_1D | ABSENT_2D_CONSEC | ABSENT_3D_CONSEC
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([level])
+  @@index([active])
+}
+
+model EmployeeWarning {
+  id              Int      @id @default(autoincrement())
+  letterNumber    String   @unique
+  employeeId      Int
+  ruleId          Int?
+  ruleCode        String   @default("")
+  level           String   // TEGURAN | SP1 | SP2 | SP3 | SPPT
+  pasal           String   @default("")
+  violationTitle  String
+  violationDetail String   @default("")
+  issuedDate      String   // YYYY-MM-DD
+  validUntil      String   // YYYY-MM-DD
+  issuedById      Int?
+  issuedByName    String   @default("")
+  status          String   @default("Active") // Active | Acknowledged | Expired | Revoked
+  acknowledgedAt  String   @default("")
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([level])
+  @@index([status])
+}
+
 
 
 

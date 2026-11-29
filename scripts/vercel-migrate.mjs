@@ -44,6 +44,18 @@ async function bootstrapOffboardingMenusAndRoles() {
       create: { key: 'hr_commission', name: 'Komisi & Insentif (Affiliate, Reseller, SPV)', group: 'hr' },
     })
 
+    await p.permission.upsert({
+      where: { key: 'hr_disciplinary' },
+      update: { name: 'Disiplin & Surat Peringatan (SP)', group: 'hr' },
+      create: { key: 'hr_disciplinary', name: 'Disiplin & Surat Peringatan (SP)', group: 'hr' },
+    })
+
+    await p.permission.upsert({
+      where: { key: 'ess_warnings' },
+      update: { name: 'Teguran & Surat Peringatan Saya', group: 'ess' },
+      create: { key: 'ess_warnings', name: 'Teguran & Surat Peringatan Saya', group: 'ess' },
+    })
+
     await p.menuItem.updateMany({
       where: { key: 'mss' },
       data: { roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']) },
@@ -111,6 +123,51 @@ async function bootstrapOffboardingMenusAndRoles() {
     const hrParent = await p.menuItem.findFirst({ where: { key: 'hr' } })
     if (hrParent) {
       const hrRoles = JSON.stringify(['hr', 'hr_officer', 'hr_manager', 'superadmin'])
+      // Replace /hr/performance menu with /hr/disciplinary
+      await p.menuItem.updateMany({
+        where: { key: 'hr-performance' },
+        data: { active: false },
+      })
+      const discParent = await p.menuItem.upsert({
+        where: { key: 'hr-disciplinary' },
+        update: {
+          label: 'Disiplin & Surat Peringatan', icon: 'alertCircle', href: '/hr/disciplinary/warnings',
+          parentId: hrParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 10, active: true,
+        },
+        create: {
+          key: 'hr-disciplinary', label: 'Disiplin & Surat Peringatan', icon: 'alertCircle', href: '/hr/disciplinary/warnings',
+          parentId: hrParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 10, active: true,
+        },
+      })
+      await p.menuItem.upsert({
+        where: { key: 'hr-disciplinary-warnings' },
+        update: {
+          label: 'Penerbitan & Monitoring SP', icon: 'fileText', href: '/hr/disciplinary/warnings',
+          parentId: discParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 1, active: true,
+        },
+        create: {
+          key: 'hr-disciplinary-warnings', label: 'Penerbitan & Monitoring SP', icon: 'fileText', href: '/hr/disciplinary/warnings',
+          parentId: discParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 1, active: true,
+        },
+      })
+      await p.menuItem.upsert({
+        where: { key: 'hr-disciplinary-rules' },
+        update: {
+          label: 'Setting Aturan SP (Pasal 39 & 40)', icon: 'settings', href: '/hr/disciplinary/rules',
+          parentId: discParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 2, active: true,
+        },
+        create: {
+          key: 'hr-disciplinary-rules', label: 'Setting Aturan SP (Pasal 39 & 40)', icon: 'settings', href: '/hr/disciplinary/rules',
+          parentId: discParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 2, active: true,
+        },
+      })
+
       const commParent = await p.menuItem.upsert({
         where: { key: 'hr-commission' },
         update: {
@@ -139,6 +196,39 @@ async function bootstrapOffboardingMenusAndRoles() {
       })
     }
 
+    const essParent = await p.menuItem.findFirst({ where: { key: 'ess' } })
+    if (essParent) {
+      await p.menuItem.upsert({
+        where: { key: 'ess-warnings' },
+        update: {
+          label: 'Teguran & SP Saya', icon: 'alertCircle', href: '/ess/warnings',
+          parentId: essParent.id, roles: JSON.stringify(['*']), departments: JSON.stringify(['*']),
+          order: 12, active: true,
+        },
+        create: {
+          key: 'ess-warnings', label: 'Teguran & SP Saya', icon: 'alertCircle', href: '/ess/warnings',
+          parentId: essParent.id, roles: JSON.stringify(['*']), departments: JSON.stringify(['*']),
+          order: 12, active: true,
+        },
+      })
+    }
+
+    if (mssParent) {
+      await p.menuItem.upsert({
+        where: { key: 'mss-warnings' },
+        update: {
+          label: 'Teguran & SP Tim', icon: 'alertCircle', href: '/mss/warnings',
+          parentId: mssParent.id, roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']), order: 8, active: true,
+        },
+        create: {
+          key: 'mss-warnings', label: 'Teguran & SP Tim', icon: 'alertCircle', href: '/mss/warnings',
+          parentId: mssParent.id, roles: JSON.stringify(['manager', 'supervisor', 'hr_manager', 'superadmin']),
+          departments: JSON.stringify(['*']), order: 8, active: true,
+        },
+      })
+    }
+
     const payrollParent = await p.menuItem.findFirst({ where: { key: 'hr-payroll' } })
     if (payrollParent) {
       await p.menuItem.upsert({
@@ -160,10 +250,21 @@ async function bootstrapOffboardingMenusAndRoles() {
       })
     }
 
-    const essKeys = ['ess_profile','ess_clock','ess_calendar','ess_attendance','ess_leave_apply','ess_leave_balance','ess_payslip','ess_overtime','ess_onboarding','ess_offboarding','ess_livestream','ess_performance','ess_pip']
+    const essKeys = ['ess_profile','ess_clock','ess_calendar','ess_attendance','ess_leave_apply','ess_leave_balance','ess_payslip','ess_overtime','ess_onboarding','ess_offboarding','ess_livestream','ess_performance','ess_pip','ess_warnings']
     const mssKeys = ['mss_attendance','mss_leave','mss_performance','mss_talent','mss_approve_overtime','mss_offboarding']
     const workflowKeys = ['workflow_tasks','workflow_my_requests','workflow_history']
     const mgrPerms = ['dashboard_view', ...essKeys, ...mssKeys, ...workflowKeys]
+
+    for (const roleName of ['staff', 'senior_staff', 'employee']) {
+      const r = await p.role.findUnique({ where: { name: roleName } })
+      if (r) {
+        const existing = Array.isArray(r.permissions) ? r.permissions : []
+        const merged = Array.from(new Set([...existing, 'ess_warnings']))
+        if (merged.length !== existing.length) {
+          await p.role.update({ where: { name: roleName }, data: { permissions: merged } })
+        }
+      }
+    }
 
     for (const roleName of ['manager', 'supervisor']) {
       const r = await p.role.findUnique({ where: { name: roleName } })
@@ -181,8 +282,8 @@ async function bootstrapOffboardingMenusAndRoles() {
       if (r) {
         const existing = Array.isArray(r.permissions) ? r.permissions : []
         const extra = roleName === 'hr_manager'
-          ? ['hr_offboarding', 'hr_commission', ...mssKeys]
-          : ['hr_offboarding', 'hr_commission', 'mss_offboarding']
+          ? ['hr_offboarding', 'hr_commission', 'hr_disciplinary', 'ess_warnings', ...mssKeys]
+          : ['hr_offboarding', 'hr_commission', 'hr_disciplinary', 'ess_warnings', 'mss_offboarding']
         const merged = Array.from(new Set([...existing, ...extra]))
         if (merged.length !== existing.length) {
           await p.role.update({ where: { name: roleName }, data: { permissions: merged } })

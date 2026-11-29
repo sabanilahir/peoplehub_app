@@ -239,6 +239,7 @@ export const DEFAULT_MENUS = [
   { id: 109, key: "ess-livestream", permissionKey: "ess_livestream", label: "Live Streaming Host", icon: "video", href: "/ess/livestream", parentId: 10, roles: '["*"]', departments: '["Live Streaming","Livestream"]', order: 9, active: true },
   { id: 110, key: "ess-overtime", permissionKey: "ess_overtime", label: "Apply Overtime", icon: "clock", href: "/ess/overtime", parentId: 10, roles: '["*"]', departments: '["*"]', order: 10, active: true },
   { id: 111, key: "ess-my-assets", permissionKey: "ess_my_assets", label: "Aset Saya", icon: "package", href: "/ess/my-assets", parentId: 10, roles: '["*"]', departments: '["*"]', order: 11, active: true },
+  { id: 112, key: "ess-warnings", permissionKey: "ess_warnings", label: "Teguran & SP Saya", icon: "alertCircle", href: "/ess/warnings", parentId: 10, roles: '["*"]', departments: '["*"]', order: 12, active: true },
 
   { id: 20, key: "lms", label: "Learning", icon: "book", roles: '["hr_officer","hr_manager","manager","superadmin"]', order: 3, active: true },
   { id: 201, key: "lms-dashboard", permissionKey: "lms_dashboard", label: "Dashboard", icon: "book", href: "/ess/learning/dashboard", parentId: 20, roles: '["hr_officer","hr_manager","manager","superadmin"]', order: 1, active: true },
@@ -261,7 +262,9 @@ export const DEFAULT_MENUS = [
   { id: 3051, key: "hr-payroll-odoo-sync", permissionKey: "hr_payroll_odoo_sync", label: "Integrasi Odoo Payroll", icon: "link", href: "/hr/payroll/odoo-sync", parentId: 305, roles: '["hr","hr_manager","superadmin"]', order: 2, active: true },
   { id: 3052, key: "hr-payroll-setup", permissionKey: "hr_payroll_setup", label: "Setup Komponen Gaji", icon: "settings", href: "/hr/payroll/setup", parentId: 305, roles: '["hr","hr_manager","superadmin"]', order: 3, active: true },
   { id: 3054, key: "hr-payroll-thr", permissionKey: "hr_payroll", label: "Penghitungan THR", icon: "coins", href: "/hr/payroll/thr", parentId: 305, roles: '["hr","hr_manager","superadmin"]', departments: '["*"]', order: 4, active: true },
-  { id: 306, key: "hr-performance", permissionKey: "hr_performance", label: "Performance", icon: "trending", href: "/hr/performance", parentId: 30, roles: '["hr","hr_manager","superadmin"]', order: 10, active: true },
+  { id: 306, key: "hr-disciplinary", permissionKey: "hr_disciplinary", label: "Disiplin & Surat Peringatan", icon: "alertCircle", href: "/hr/disciplinary/warnings", parentId: 30, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 10, active: true },
+  { id: 3061, key: "hr-disciplinary-warnings", permissionKey: "hr_disciplinary", label: "Penerbitan & Monitoring SP", icon: "fileText", href: "/hr/disciplinary/warnings", parentId: 306, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 1, active: true },
+  { id: 3062, key: "hr-disciplinary-rules", permissionKey: "hr_disciplinary", label: "Setting Aturan SP (Pasal 39 & 40)", icon: "settings", href: "/hr/disciplinary/rules", parentId: 306, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 2, active: true },
   { id: 307, key: "hr-talent", permissionKey: "hr_talent", label: "Talent", icon: "star", href: "/hr/talent", parentId: 30, roles: '["hr","hr_manager","superadmin"]', order: 11, active: true },
   { id: 308, key: "hr-org-chart", permissionKey: "hr_org_chart", label: "Org Chart", icon: "building", href: "/hr/org-chart", parentId: 30, roles: '["*"]', order: 12, active: true },
   { id: 309, key: "hr-livestream-schedule", permissionKey: "hr_livestream_schedule", label: "Livestream Schedule", icon: "calendarcheck", href: "/hr/livestream/schedule", parentId: 30, roles: '["hr","hr_officer","hr_manager","superadmin"]', order: 13, active: true },
@@ -286,6 +289,7 @@ export const DEFAULT_MENUS = [
   { id: 405, key: "mss-approve-overtime", permissionKey: "mss_approve_overtime", label: "Approve Overtime", icon: "checkCircle", href: "/mss/approve-overtime", parentId: 40, roles: '["manager","supervisor","hr_manager","superadmin"]', departments: '["*"]', order: 5, active: true },
   { id: 406, key: "mss-offboarding", permissionKey: "mss_offboarding", label: "Ajukan Resign", icon: "userMinus", href: "/mss/offboarding", parentId: 40, roles: '["manager","supervisor","hr_manager","superadmin"]', departments: '["*"]', order: 6, active: true },
   { id: 407, key: "mss-offboarding-checklist", permissionKey: "mss_offboarding", label: "Offboarding Checklist", icon: "listChecks", href: "/mss/offboarding-checklist", parentId: 40, roles: '["manager","supervisor","hr_manager","superadmin"]', departments: '["*"]', order: 7, active: true },
+  { id: 408, key: "mss-warnings", permissionKey: "mss_performance", label: "Teguran & SP Tim", icon: "alertCircle", href: "/mss/warnings", parentId: 40, roles: '["manager","supervisor","hr_manager","superadmin"]', departments: '["*"]', order: 8, active: true },
 
   { id: 50, key: "sysadmin", label: "System", icon: "settings", roles: '["superadmin","hr_manager","hr"]', order: 6, active: true },
   { id: 501, key: "sysadmin-users", permissionKey: "system_users", label: "User Management", icon: "users", href: "/sysadmin/users", parentId: 50, roles: '["superadmin"]', order: 1, active: true },

@@ -201,7 +201,8 @@ export default function ProtectedLayout({ children }) {
         hasPermission(role, 'hr_performance') ||
         hasPermission(role, 'hr_talent') ||
         hasPermission(role, 'hr_org_chart') ||
-        hasPermission(role, 'hr_commission')
+        hasPermission(role, 'hr_commission') ||
+        hasPermission(role, 'hr_disciplinary')
       if (!isHrRole && !hasAnyHrPerm) {
         router.replace('/dashboard')
         return

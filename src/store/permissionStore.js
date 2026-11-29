@@ -30,6 +30,7 @@ export const DEFAULT_PERMISSIONS = [
   { id: 109, key: 'ess_livestream', label: 'Live Streaming Host', group: 'ess' },
   { id: 110, key: 'ess_overtime', label: 'Apply Overtime (Pengajuan Lembur)', group: 'ess' },
   { id: 111, key: 'ess_my_assets', label: 'Aset Saya', group: 'ess' },
+  { id: 114, key: 'ess_warnings', label: 'Teguran & Surat Peringatan Saya', group: 'ess' },
 
   // ==================== 2. Learning (LMS) ====================
   { id: 201, key: 'lms_dashboard', label: 'Dashboard', group: 'lms' },
@@ -62,6 +63,7 @@ export const DEFAULT_PERMISSIONS = [
   { id: 320, key: 'hr_offboarding', label: 'Offboarding & Exit Clearance', group: 'hr' },
   { id: 321, key: 'hr_announcement', label: 'Pengumuman Dashboard', group: 'hr' },
   { id: 322, key: 'hr_commission', label: 'Komisi & Insentif (Affiliate, Reseller, SPV)', group: 'hr' },
+  { id: 323, key: 'hr_disciplinary', label: 'Disiplin & Surat Peringatan (SP)', group: 'hr' },
 
   // ==================== 4. MSS ====================
   { id: 401, key: 'mss_attendance', label: 'Team Attendance', group: 'mss' },
