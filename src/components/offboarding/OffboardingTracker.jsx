@@ -95,6 +95,28 @@ export default function OffboardingTracker() {
 
   const [src, setSrc] = useState('')   // '' = all
   const [evidenceFor, setEvidenceFor] = useState(null)
+  const [myAssets, setMyAssets] = useState([])
+  const [assetsLoading, setAssetsLoading] = useState(false)
+
+  useEffect(() => {
+    if (!empId) return
+    let cancelled = false
+    setAssetsLoading(true)
+    fetch(`/api/assets?employeeId=${empId}`)
+      .then(r => r.json())
+      .then(json => {
+        if (!cancelled) setMyAssets(json.success && Array.isArray(json.data) ? json.data : [])
+      })
+      .catch(() => {
+        if (!cancelled) setMyAssets([])
+      })
+      .finally(() => {
+        if (!cancelled) setAssetsLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [empId])
+
+  const inUseAssets = useMemo(() => myAssets.filter(a => a.status === 'IN_USE'), [myAssets])
   const rows = src ? list.filter(i => i.category === src) : list
 
   const stats = useMemo(() => {
@@ -285,6 +307,48 @@ export default function OffboardingTracker() {
               </select>
             )}
           </div>
+        </div>
+
+        {/* Company Assets to Return */}
+        <div className='mt-4 bg-white rounded-2xl shadow-sm border border-gray-100 px-5 py-4'>
+          <div className='flex flex-wrap items-center justify-between gap-2 mb-2'>
+            <div>
+              <h2 className='text-sm font-bold text-gray-900'>
+                📦 {t('Aset Perusahaan yang Wajib Dikembalikan', 'Company Assets Required to Return')}
+              </h2>
+              <p className='text-xs text-gray-500'>
+                {t('Seluruh fasilitas kerja harus diserahkan ke HR/GA sebelum Last Working Day sebagai syarat Clearance.', 'All company facilities must be returned to HR/GA before your Last Working Day for Clearance.')}
+              </p>
+            </div>
+            <a href='/ess/my-assets' className='text-xs font-semibold text-teal-700 hover:underline'>
+              {t('Lihat Detail Aset Saya →', 'View My Assets →')}
+            </a>
+          </div>
+          {assetsLoading ? (
+            <p className='text-xs text-gray-400'>{t('Memuat daftar aset...', 'Loading assets...')}</p>
+          ) : inUseAssets.length === 0 ? (
+            <div className='px-3 py-2 rounded-xl bg-green-50 border border-green-100 text-xs font-medium text-green-700'>
+              ✅ {t('Tidak ada aset perusahaan yang masih tertahan atas nama Anda.', 'You have no pending company assets to return.')}
+            </div>
+          ) : (
+            <div className='grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-2'>
+              {inUseAssets.map(a => (
+                <div key={a.id} className='px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-3'>
+                  <div>
+                    <p className='text-sm font-semibold text-gray-900'>{a.name}</p>
+                    <p className='text-xs text-gray-500'>
+                      <span className='font-mono text-amber-800'>{a.assetCode}</span>
+                      {a.serialNumber ? ` · SN: ${a.serialNumber}` : ''}
+                      {a.plateNumber ? ` · Plat: ${a.plateNumber}` : ''}
+                    </p>
+                  </div>
+                  <span className='text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 whitespace-nowrap'>
+                    {t('Wajib Kembali', 'Must Return')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Toolbar + summary */}

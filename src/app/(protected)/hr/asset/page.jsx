@@ -1,7 +1,8 @@
 // src/app/(protected)/hr/asset/page.jsx
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import * as XLSX from 'xlsx'
 import {
@@ -48,6 +49,15 @@ const STATUS_MAP = {
   UNDER_MAINTENANCE: { label: 'Dalam Servis / Perbaikan', bg: 'bg-amber-100 text-amber-800 border-amber-200' },
   LOST: { label: 'Hilang', bg: 'bg-rose-100 text-rose-800 border-rose-200' },
   DISPOSED: { label: 'Dihapus / Pensiun', bg: 'bg-gray-100 text-gray-700 border-gray-200' },
+}
+
+function SearchParamSync({ onSearch }) {
+  const searchParams = useSearchParams()
+  const q = searchParams.get('search') || ''
+  useEffect(() => {
+    if (q) onSearch(q)
+  }, [q, onSearch])
+  return null
 }
 
 export default function HRAssetPage() {
@@ -520,6 +530,10 @@ export default function HRAssetPage() {
           </div>
         </div>
       </div>
+
+      <Suspense fallback={null}>
+        <SearchParamSync onSearch={setSearchQuery} />
+      </Suspense>
 
       {/* Alert Messages */}
       {successMsg && (

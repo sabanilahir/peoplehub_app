@@ -13,6 +13,7 @@ import {
   approvedResignEmployees, clearanceProgress,
 } from '@/lib/offboarding'
 import { generatePaklaring, generateClearanceCertificate } from '@/lib/offboardingDocs'
+import { generateReturnBastPdf } from '@/lib/assetBastDocs'
 import RecordResignModal from '@/components/offboarding/RecordResignModal'
 
 const svg = (children, size = 15) => (props) => (
@@ -29,6 +30,7 @@ const IcDown   = svg(<><path d='M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4' /><poly
 const IcBell   = svg(<><path d='M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9' /><path d='M13.73 21a2 2 0 01-3.46 0' /></>)
 const IcMsg    = svg(<><path d='M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z' /></>)
 const IcFlag   = svg(<><path d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z' /><line x1='4' y1='22' x2='4' y2='15' /></>)
+const IcBox    = svg(<><path d='M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z' /><polyline points='3.27 6.96 12 12.01 20.73 6.96' /><line x1='12' y1='22.08' x2='12' y2='12' /></>)
 
 const asText = (v) => (v === null || v === undefined) ? '' : String(v)
 const initials = (name) => asText(name).trim().split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?'
@@ -192,7 +194,7 @@ export default function OffboardingMonitor() {
         )}
 
         {/* Case view */}
-        {sel && <CaseView t={t} c={sel} currentUser={currentUser} />}
+        {sel && <CaseView t={t} c={sel} currentUser={currentUser} flash={flash} />}
 
         <RecordResignModal
           isOpen={isRecordModalOpen}
@@ -231,10 +233,87 @@ function Stat({ label, value, icon, tint }) {
   )
 }
 
-function CaseView({ t, c, currentUser }) {
+function CaseView({ t, c, currentUser, flash }) {
   const { emp, pa, lwd, clr, notifySent, exit } = c
   const done = clr.complete === clr.total && clr.total > 0
   const final = pa?.status === 'Applied' || emp.status === 'Inactive'
+
+  const [empAssets, setEmpAssets] = useState([])
+  const [assetsLoading, setAssetsLoading] = useState(true)
+  const [returningAssetId, setReturningAssetId] = useState(null)
+
+  const loadEmpAssets = async () => {
+    if (!emp?.id) return
+    setAssetsLoading(true)
+    try {
+      const res = await fetch(`/api/assets?employeeId=${emp.id}`)
+      const json = await res.json()
+      setEmpAssets(json.success && Array.isArray(json.data) ? json.data : [])
+    } catch {
+      setEmpAssets([])
+    } finally {
+      setAssetsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadEmpAssets()
+  }, [emp?.id])
+
+  const inUseAssets = useMemo(
+    () => empAssets.filter(a => a.status === 'IN_USE'),
+    [empAssets]
+  )
+
+  const handleQuickReturn = async (asset) => {
+    if (!window.confirm(t(`Kembalikan aset ${asset.name} (${asset.assetCode}) dan cetak BAST?`, `Return asset ${asset.name} (${asset.assetCode}) and download BAST?`))) return
+    setReturningAssetId(asset.id)
+    try {
+      const actionDate = todayStr()
+      const picName = currentUser?.name || 'HR / GA Department'
+      const res = await fetch('/api/assets/return', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          assetId: asset.id,
+          actionDate,
+          condition: 'Baik',
+          nextStatus: 'AVAILABLE',
+          accessories: 'Lengkap sesuai kondisi serah terima',
+          picName,
+          notes: `Pengembalian aset saat offboarding (${pa?.paNumber || emp.name})`,
+        }),
+      })
+      const json = await res.json()
+      if (!json.success) {
+        flash?.(json.error || t('Gagal memproses pengembalian aset', 'Failed to return asset'), 'error')
+        return
+      }
+      if (json.data?.asset && json.data?.returnedEmployee) {
+        try {
+          await generateReturnBastPdf({
+            company: c.company || 'PT PeopleHub Indonesia',
+            asset: json.data.asset,
+            employee: json.data.returnedEmployee,
+            picName,
+            accessories: 'Lengkap sesuai kondisi serah terima',
+            notes: `Pengembalian aset saat offboarding (${pa?.paNumber || emp.name})`,
+            bastNumber: json.data.bastNumber,
+            returnDate: actionDate,
+            condition: 'Baik',
+          })
+        } catch (pdfErr) {
+          console.error('BAST PDF error:', pdfErr)
+        }
+      }
+      flash?.(t(`Aset ${asset.assetCode} dikembalikan & BAST dicetak.`, `Asset ${asset.assetCode} returned & BAST downloaded.`))
+      await loadEmpAssets()
+    } catch {
+      flash?.(t('Terjadi kesalahan saat mengembalikan aset', 'Error returning asset'), 'error')
+    } finally {
+      setReturningAssetId(null)
+    }
+  }
 
   const stages = [
     { key: 'submit', title: t('Pengajuan Resign', 'Resignation Submitted'), Icon: IcFile, state: 'done',
@@ -245,6 +324,12 @@ function CaseView({ t, c, currentUser }) {
       detail: `${clr.complete}/${clr.total} ${t('selesai', 'done')} (${clr.pct}%)${clr.overdue ? ` · ${clr.overdue} overdue` : ''}` },
     { key: 'notify', title: t('Notifikasi Departemen', 'Department Notifications'), Icon: IcBell, state: notifySent >= 4 ? 'done' : notifySent > 0 ? 'active' : 'pending',
       detail: `${notifySent}/4 ${t('departemen dinotifikasi', 'departments notified')}` },
+    { key: 'assets', title: t('Pengembalian Aset', 'Asset Return'), Icon: IcBox, state: assetsLoading ? 'active' : inUseAssets.length === 0 ? 'done' : 'active',
+      detail: assetsLoading
+        ? t('Memeriksa aset perusahaan...', 'Checking company assets...')
+        : inUseAssets.length > 0
+          ? t(`${inUseAssets.length} aset masih dipinjam (${inUseAssets.map(a => a.assetCode).join(', ')})`, `${inUseAssets.length} asset(s) still in use (${inUseAssets.map(a => a.assetCode).join(', ')})`)
+          : t('Semua aset sudah dikembalikan / tidak ada aset tertahan', 'All assets returned / no pending assets') },
     { key: 'exit', title: t('Exit Interview', 'Exit Interview'), Icon: IcMsg, state: exit?.status === 'Completed' ? 'done' : exit ? 'active' : 'pending',
       detail: exit ? `${exit.status} · ${fmtDate(exit.date)}` : t('Belum dijadwalkan', 'Not scheduled') },
     { key: 'final', title: t('Separasi Final', 'Final Separation'), Icon: IcFlag, state: final ? 'done' : 'pending',
@@ -309,6 +394,52 @@ function CaseView({ t, c, currentUser }) {
           ))}
         </div>
 
+        {/* Asset Return Panel */}
+        <div className='mt-4 pt-4 border-t border-gray-50'>
+          <div className='flex items-center justify-between gap-2 mb-2'>
+            <p className='text-xs font-bold text-gray-400 uppercase tracking-wide'>
+              {t('Pengembalian Aset Perusahaan', 'Company Asset Return')}
+            </p>
+            <a href={`/hr/asset?search=${encodeURIComponent(emp?.name || '')}`}
+              className='text-xs font-semibold text-teal-700 hover:underline'>
+              {t('Buka Manajemen Aset →', 'Open Asset Management →')}
+            </a>
+          </div>
+          {assetsLoading ? (
+            <p className='text-xs text-gray-400'>{t('Memuat daftar aset...', 'Loading assets...')}</p>
+          ) : inUseAssets.length === 0 ? (
+            <div className='px-3.5 py-2.5 rounded-xl bg-green-50 border border-green-100 text-xs font-medium text-green-700'>
+              ✅ {t('Tidak ada aset perusahaan yang masih tertahan pada karyawan ini.', 'No pending company assets held by this employee.')}
+            </div>
+          ) : (
+            <div className='space-y-2'>
+              {inUseAssets.map(asset => (
+                <div key={asset.id} className='flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200'>
+                  <div>
+                    <p className='text-sm font-semibold text-gray-900'>
+                      {asset.name}{' '}
+                      <span className='font-mono text-xs text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded'>{asset.assetCode}</span>
+                    </p>
+                    <p className='text-xs text-gray-500 mt-0.5'>
+                      {asset.brand || ''} {asset.model || ''}
+                      {asset.serialNumber ? ` · SN: ${asset.serialNumber}` : ''}
+                      {asset.plateNumber ? ` · Plat: ${asset.plateNumber}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleQuickReturn(asset)}
+                    disabled={returningAssetId === asset.id}
+                    className='px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 disabled:opacity-50 transition'>
+                    {returningAssetId === asset.id
+                      ? t('Memproses...', 'Processing...')
+                      : t('Kembalikan & Cetak BAST', 'Return & Download BAST')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         {/* Documents */}
         <div className='mt-4 pt-4 border-t border-gray-50'>
           <p className='text-xs font-bold text-gray-400 uppercase tracking-wide mb-2'>{t('Dokumen', 'Documents')}</p>
@@ -332,6 +463,11 @@ function CaseView({ t, c, currentUser }) {
             )}
           </div>
           {!done && <p className='text-xs text-amber-600 mt-2'>{t('Catatan: clearance belum 100% — certificate mencerminkan status saat ini.', 'Note: clearance is not 100% — the certificate reflects the current status.')}</p>}
+          {inUseAssets.length > 0 && (
+            <p className='text-xs text-red-600 font-medium mt-1'>
+              ⚠️ {t(`Masih terdapat ${inUseAssets.length} aset perusahaan yang belum dikembalikan.`, `${inUseAssets.length} company asset(s) have not been returned yet.`)}
+            </p>
+          )}
         </div>
       </div>
     </div>
