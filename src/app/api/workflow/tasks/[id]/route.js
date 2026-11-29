@@ -2,7 +2,7 @@
 import { prisma } from '@/lib/prisma'
 import { getTask, getTaskVariables } from '@/lib/flowable/client'
 import { advanceBpmTask } from '@/lib/flowable/bpmRunner'
-import { deductPettyCashFund } from '@/lib/workflow/pettyCashLedgerHelper'
+import { creditPettyCashFund, deductPettyCashFund } from '@/lib/workflow/pettyCashLedgerHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -450,7 +450,7 @@ export async function POST(req, { params }) {
 
       if (nextStatus === 'Disbursed') {
         if (type === 'petty_cash') {
-          await deductPettyCashFund({
+          await creditPettyCashFund({
             department: record.department,
             refType: 'PETTY_CASH',
             refNumber: record.requestNumber,

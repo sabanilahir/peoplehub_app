@@ -36,13 +36,13 @@ export const PETTY_CASH_BPMN_XML = `<?xml version="1.0" encoding="UTF-8"?>
       <bpmn:conditionExpression>\${approved == false}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
 
-    <bpmn:userTask id="Task_Disbursement" name="Pencairan Dana &amp; Potong Saldo"
+    <bpmn:userTask id="Task_Disbursement" name="Pencairan Dana &amp; Tambah Saldo"
                    flowable:candidateGroups="hr_manager,admin,superadmin">
-      <bpmn:documentation>Pencairan dana petty cash dan pemotongan saldo PettyCashFund secara otomatis.</bpmn:documentation>
+      <bpmn:documentation>Pencairan dana petty cash dan penambahan saldo PettyCashFund secara otomatis.</bpmn:documentation>
     </bpmn:userTask>
     <bpmn:sequenceFlow id="Flow_PC_Disb_End" sourceRef="Task_Disbursement" targetRef="End_Disbursed"/>
 
-    <bpmn:endEvent id="End_Disbursed" name="Dana Cair (Saldo Terpotong)"/>
+    <bpmn:endEvent id="End_Disbursed" name="Dana Cair (Saldo Bertambah)"/>
     <bpmn:endEvent id="End_Rejected" name="Pengajuan Ditolak"/>
   </bpmn:process>
 

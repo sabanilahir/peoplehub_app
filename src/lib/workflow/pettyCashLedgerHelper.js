@@ -84,6 +84,56 @@ export async function topUpPettyCashFund({
   })
 }
 
+export async function creditPettyCashFund({
+  department = 'GA',
+  refType = 'PETTY_CASH',
+  refNumber,
+  description,
+  amount,
+  actorName = 'Finance',
+}) {
+  await ensureDefaultFunds()
+  const val = Math.abs(Number(amount) || 0)
+  if (val <= 0) return null
+
+  return prisma.$transaction(async (tx) => {
+    let fund = await tx.pettyCashFund.findUnique({ where: { department } })
+    if (!fund) {
+      fund = await tx.pettyCashFund.create({
+        data: {
+          department,
+          departmentLabel: department,
+          plafonAmount: val,
+          currentBalance: 0,
+        },
+      })
+    }
+
+    const balanceAfter = fund.currentBalance + val
+    const updatedFund = await tx.pettyCashFund.update({
+      where: { id: fund.id },
+      data: {
+        currentBalance: balanceAfter,
+        totalTopUp: { increment: val },
+      },
+    })
+
+    const ledger = await tx.pettyCashLedger.create({
+      data: {
+        fundId: fund.id,
+        refType,
+        refNumber,
+        description,
+        amount: val,
+        balanceAfter,
+        actorName,
+      },
+    })
+
+    return { fund: updatedFund, ledger }
+  })
+}
+
 export async function deductPettyCashFund({
   department = 'GA',
   refType,

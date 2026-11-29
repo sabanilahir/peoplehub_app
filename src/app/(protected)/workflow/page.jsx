@@ -89,7 +89,7 @@ export default function WorkflowPage() {
               Petty Cash
             </h2>
             <p className="text-xs text-gray-600 leading-relaxed">
-              Pengajuan &amp; approval kas kecil operasional GA (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept dengan pemotongan saldo otomatis.
+              Pengajuan &amp; approval pengisian saldo kas kecil operasional GA (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept (menambah saldo saat cair).
             </p>
           </Link>
 

@@ -30,7 +30,7 @@ export const DEFAULT_WORKFLOW_DEFINITIONS = [
     xml: PETTY_CASH_BPMN_XML,
     forms: DEFAULT_PETTY_CASH_FORMS,
     description:
-      'Workflow pengajuan kas kecil operasional GA (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept dengan pemotongan saldo otomatis.',
+      'Workflow pengajuan pengisian kas kecil operasional GA (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept dengan penambahan saldo otomatis.',
   },
   {
     key: 'reimbursement-process',

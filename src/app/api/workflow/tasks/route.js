@@ -455,8 +455,8 @@ export async function GET(req) {
         currentLevel: pc.currentStep || 1,
         totalLevels: steps.length || 3,
         steps,
-        payrollImpact: `Potong Saldo Petty Cash ${pc.department} (Rp ${Number(pc.amount || 0).toLocaleString('id-ID')})`,
-        payrollTone: 'amber',
+        payrollImpact: `Tambah Saldo Petty Cash ${pc.department} (+Rp ${Number(pc.amount || 0).toLocaleString('id-ID')})`,
+        payrollTone: 'emerald',
         canApprove: isPending,
         createdAt: pc.createdAt,
       }

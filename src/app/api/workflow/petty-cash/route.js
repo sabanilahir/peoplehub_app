@@ -5,7 +5,7 @@ import { PETTY_CASH_BPMN_XML } from '@/lib/flowable/definitions/pettyCashRequest
 import {
   ensureDefaultFunds,
   topUpPettyCashFund,
-  deductPettyCashFund,
+  creditPettyCashFund,
 } from '@/lib/workflow/pettyCashLedgerHelper'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 const STEP_META = [
   { level: 1, key: 'Task_DeptHead', label: 'Approval Dept Head (GA / Sales)' },
   { level: 2, key: 'Task_FinanceVerify', label: 'Verifikasi Finance' },
-  { level: 3, key: 'Task_Disbursement', label: 'Pencairan Dana & Potong Saldo' },
+  { level: 3, key: 'Task_Disbursement', label: 'Pencairan Dana & Tambah Saldo' },
 ]
 
 function buildInitialSteps() {
@@ -210,12 +210,12 @@ export async function PUT(req) {
       note,
       nextTaskKey: nextTaskMeta?.key || null,
       nextTaskName: nextTaskMeta?.label || null,
-      finalStepLabel: approved ? 'Dana Cair (Saldo Terpotong)' : 'Ditolak',
+      finalStepLabel: approved ? 'Dana Cair (Saldo Bertambah)' : 'Ditolak',
     })
 
-    // Jika cair (Disbursed), potong saldo PettyCashFund + catat PettyCashLedger
+    // Jika cair (Disbursed), tambah saldo PettyCashFund + catat PettyCashLedger
     if (nextStatus === 'Disbursed') {
-      await deductPettyCashFund({
+      await creditPettyCashFund({
         department: record.department,
         refType: 'PETTY_CASH',
         refNumber: record.requestNumber,

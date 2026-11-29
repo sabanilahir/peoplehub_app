@@ -169,7 +169,7 @@ export default function PettyCashWorkflowPage() {
   }
 
   const handleAction = async (reqItem, action) => {
-    const labelMap = { approve: 'Setujui tahap ini', disburse: 'Cairkan dana & potong saldo', reject: 'Tolak pengajuan' }
+    const labelMap = { approve: 'Setujui tahap ini', disburse: 'Cairkan dana & tambah saldo', reject: 'Tolak pengajuan' }
     if (!window.confirm(`${labelMap[action]} untuk ${reqItem.requestNumber}?`)) return
     try {
       const res = await fetch('/api/workflow/petty-cash', {
@@ -217,7 +217,7 @@ export default function PettyCashWorkflowPage() {
             Pengajuan &amp; Approval Petty Cash (GA &amp; Sales Dept)
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Operasional General Affairs (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept. Saldo otomatis terpotong saat cair dan terhubung dengan Reimbursement.
+            Operasional General Affairs (Servis Mobil, Bayar Jasa/Orang) dan Sales Dept. Pengajuan yang cair otomatis <strong>menambah saldo Petty Cash</strong>, dan pemakaiannya dipotong dari Reimbursement.
           </p>
         </div>
 
@@ -279,17 +279,13 @@ export default function PettyCashWorkflowPage() {
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-gray-100 text-xs">
+            <div className="grid grid-cols-2 gap-2 pt-3 border-t border-gray-100 text-xs">
               <div>
-                <p className="text-gray-400">Total Top-Up</p>
-                <p className="font-semibold text-gray-800">{fmtRp(f.totalTopUp)}</p>
+                <p className="text-gray-400">Total Dana Masuk (Petty Cash &amp; Top-Up)</p>
+                <p className="font-semibold text-emerald-700">+{fmtRp(f.totalTopUp)}</p>
               </div>
               <div>
-                <p className="text-gray-400">Terpakai Petty Cash</p>
-                <p className="font-semibold text-amber-700">-{fmtRp(f.totalUsedPettyCash)}</p>
-              </div>
-              <div>
-                <p className="text-gray-400">Terpakai Reimbursement</p>
+                <p className="text-gray-400">Terpakai (Reimbursement)</p>
                 <p className="font-semibold text-indigo-700">-{fmtRp(f.totalUsedReimbursement)}</p>
               </div>
             </div>
