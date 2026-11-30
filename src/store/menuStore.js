@@ -280,6 +280,7 @@ export const DEFAULT_MENUS = [
   { id: 321, key: "hr-announcement", permissionKey: "hr_announcement", label: "Pengumuman Dashboard", icon: "bell", href: "/hr/settings/announcement", parentId: 30, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 19, active: true },
   { id: 322, key: "hr-commission", permissionKey: "hr_commission", label: "Komisi", icon: "coins", href: "/hr/commission/affiliate", parentId: 30, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 20, active: true },
   { id: 3221, key: "hr-commission-affiliate", permissionKey: "hr_commission", label: "Komisi Affiliate", icon: "coins", href: "/hr/commission/affiliate", parentId: 322, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 1, active: true },
+  { id: 3222, key: "hr-commission-reseller", permissionKey: "hr_commission", label: "Komisi Reseller", icon: "coins", href: "/hr/commission/reseller", parentId: 322, roles: '["hr","hr_officer","hr_manager","superadmin"]', departments: '["*"]', order: 2, active: true },
 
   { id: 40, key: "mss", label: "MSS", icon: "briefcase", roles: '["manager","supervisor","hr_manager","superadmin"]', order: 5, active: true },
   { id: 401, key: "mss-attendance", permissionKey: "mss_attendance", label: "Team Attendance", icon: "calendar", href: "/mss/team-attendance", parentId: 40, roles: '["manager","hr_manager","superadmin"]', order: 1, active: true },

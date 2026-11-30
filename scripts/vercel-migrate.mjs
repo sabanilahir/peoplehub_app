@@ -194,6 +194,19 @@ async function bootstrapOffboardingMenusAndRoles() {
           order: 1, active: true,
         },
       })
+      await p.menuItem.upsert({
+        where: { key: 'hr-commission-reseller' },
+        update: {
+          label: 'Komisi Reseller', icon: 'coins', href: '/hr/commission/reseller',
+          parentId: commParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 2, active: true,
+        },
+        create: {
+          key: 'hr-commission-reseller', label: 'Komisi Reseller', icon: 'coins', href: '/hr/commission/reseller',
+          parentId: commParent.id, roles: hrRoles, departments: JSON.stringify(['*']),
+          order: 2, active: true,
+        },
+      })
     }
 
     const essParent = await p.menuItem.findFirst({ where: { key: 'ess' } })

@@ -1056,6 +1056,70 @@ model ManpowerRequest {
   @@map("manpower_requests")
 }
 
+// --- KOMISI RESELLER (FORM PERHITUNGAN KOMISI SALES) ---
+model ResellerCommissionReport {
+  id                    Int                       @id @default(autoincrement())
+  docNumber             String                    @unique
+  periodLabel           String                    @default("")
+  printDate             String                    @default("")
+  salesEmployeeId       Int?
+  salesName             String
+  department            String                    @default("Sales Dept.")
+  companyName           String                    @default("PT. RANS KOSMETIKA INDONESIA")
+  monthlyTarget         Float                     @default(565000000)
+  commissionRatePct     Float                     @default(0.2)
+  incomingTransfer      Float                     @default(0)
+  totalCartons          Float                     @default(0)
+  subtotalOrderAmount   Float                     @default(0)
+  achievementPct        Float                     @default(0)
+  remainingTarget       Float                     @default(0)
+  totalCommissionPaid   Float                     @default(0)
+  totalCommissionUnpaid Float                     @default(0)
+  finalPayoutAmount     Float                     @default(0)
+  bankName              String                    @default("")
+  bankAccountNo         String                    @default("")
+  bankAccountName       String                    @default("")
+  status                String                    @default("Draft") // Draft | Proposed | Approved | Acknowledged | Rejected
+  proposedBy            String                    @default("")
+  proposedAt            String                    @default("")
+  approvedBy            String                    @default("")
+  approvedAt            String                    @default("")
+  acknowledgedBy        String                    @default("")
+  acknowledgedAt        String                    @default("")
+  notes                 String                    @default("")
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  orders                ResellerCommissionOrder[]
+
+  @@index([salesName])
+  @@index([status])
+  @@map("reseller_commission_reports")
+}
+
+model ResellerCommissionOrder {
+  id                   Int                      @id @default(autoincrement())
+  reportId             Int
+  report               ResellerCommissionReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  rowNumber            Int                      @default(1)
+  orderDate            String                   @default("")
+  resellerName         String
+  salesOrderNo         String                   @default("")
+  unitPrice            Float                    @default(0)
+  cartonQty            Float                    @default(0)
+  totalOrderAmount     Float                    @default(0)
+  paymentStatus        String                   @default("Paid") // Paid | Unpaid
+  achievementPct       Float                    @default(0)
+  remainingTarget      Float                    @default(0)
+  commissionPaid       Float                    @default(0)
+  commissionUnpaid     Float                    @default(0)
+  commissionFeeRounded Float                    @default(0)
+  financeChecklist     Boolean                  @default(false)
+  remarks              String                   @default("")
+
+  @@index([reportId])
+  @@map("reseller_commission_orders")
+}
+
 
 
 
