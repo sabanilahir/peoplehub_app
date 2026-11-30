@@ -252,6 +252,10 @@ async function bootstrapOffboardingMenusAndRoles() {
 
     const wfParent = await p.menuItem.findFirst({ where: { key: 'user-workflow' } })
     if (wfParent) {
+      await p.menuItem.update({
+        where: { id: wfParent.id },
+        data: { icon: 'kanban' },
+      })
       const wfItems = [
         { key: 'user-workflow-petty-cash', label: 'Petty Cash', icon: 'coins', href: '/workflow/petty-cash', order: 5 },
         { key: 'user-workflow-reimbursement', label: 'Reimbursement', icon: 'fileText', href: '/workflow/reimbursement', order: 6 },

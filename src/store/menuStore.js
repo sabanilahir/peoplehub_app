@@ -315,7 +315,7 @@ export const DEFAULT_MENUS = [
   { id: 514, key: "sysadmin-workflow-settings", permissionKey: "workflow_engine_settings", label: "Engine Settings", icon: "settings", href: "/sysadmin/workflow/flowable-settings", parentId: 510, roles: '["superadmin","sysadmin"]', order: 6, active: true },
 
   // User Workflow
-  { id: 900, key: "user-workflow", label: "Workflow", icon: "gitbranch", roles: '["*"]', order: 10, active: true },
+  { id: 900, key: "user-workflow", label: "Workflow", icon: "kanban", roles: '["*"]', order: 10, active: true },
   { id: 901, key: "user-workflow-tasks", permissionKey: "workflow_tasks", label: "Task Inbox", icon: "tasks", href: "/workflow/tasks", parentId: 900, roles: '["*"]', order: 1, active: true },
   { id: 902, key: "user-workflow-my", permissionKey: "workflow_my_requests", label: "My Requests", icon: "clipboard", href: "/workflow/my-requests", parentId: 900, roles: '["*"]', order: 2, active: true },
   { id: 903, key: "user-workflow-history", permissionKey: "workflow_history", label: "History", icon: "clock", href: "/workflow/history", parentId: 900, roles: '["*"]', order: 3, active: true },
