@@ -477,10 +477,11 @@ export async function POST(req, { params }) {
         eventKey: 'overtime_status_update',
         variables: {
           employee_name: updated.employee?.name || 'Karyawan',
-          date: updated.date,
+          overtime_date: updated.date,
           total_hours: String(updated.totalHours || 0),
-          status: newStatus,
+          approval_status: newStatus === 'Approved' ? 'DISETUJUI' : 'DITOLAK',
           approver_name: approverName || 'Approver',
+          notes: note || '-',
         },
         accentColor: newStatus === 'Rejected' ? '#dc2626' : '#059669',
       }).catch(() => {})

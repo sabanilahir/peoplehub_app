@@ -295,7 +295,7 @@ export async function POST(req) {
       variables: {
         approver_name: created.customData?.approverName || 'Atasan Langsung',
         employee_name: created.employee?.name || 'Karyawan',
-        date: created.date,
+        overtime_date: created.date,
         start_time: created.startTime,
         end_time: created.endTime,
         total_hours: String(created.totalHours || 0),
@@ -469,10 +469,11 @@ export async function PUT(req) {
         eventKey: 'overtime_status_update',
         variables: {
           employee_name: updated.employee?.name || 'Karyawan',
-          date: updated.date,
+          overtime_date: updated.date,
           total_hours: String(updated.totalHours || 0),
-          status: updated.status,
+          approval_status: updateData.status === 'Approved' ? 'DISETUJUI' : 'DITOLAK',
           approver_name: 'Atasan / HR',
+          notes: updated.taskNote || '-',
         },
         accentColor: updated.status === 'Rejected' ? '#dc2626' : '#059669',
       }).catch(() => {})

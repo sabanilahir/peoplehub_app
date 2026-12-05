@@ -461,12 +461,12 @@ export async function POST(req) {
       eventKey: 'leave_requested',
       variables: {
         approver_name: created.steps?.[0]?.approverName || 'Atasan / HR',
-        employee_name: created.employeeName || 'Karyawan',
-        leave_type: created.leaveTypeName || leaveType?.name || 'Cuti',
+        employee_name: created.user?.name || 'Karyawan',
+        leave_type: created.typeName || leaveType?.name || 'Cuti',
         start_date: created.startDate,
         end_date: created.endDate,
         total_days: String(created.days || 1),
-        reason: created.reason || '-',
+        reason: created.note || '-',
       },
     }).catch(() => {})
 
