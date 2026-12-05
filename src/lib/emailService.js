@@ -1,6 +1,24 @@
 import nodemailer from 'nodemailer'
 import { prisma } from './prisma.js'
 
+export async function getEmailBranding() {
+  let companyName = 'San PeopleHub'
+  try {
+    const rows = await prisma.branding.findMany()
+    const map = {}
+    rows.forEach((r) => {
+      if (r.key) map[r.key] = r.value
+    })
+    const rawName = (map.companyName || '').trim()
+    if (rawName) {
+      companyName = rawName === 'Rans PeopleHub' ? 'San PeopleHub' : rawName
+    }
+  } catch {
+    // Fallback ke default
+  }
+  return { companyName }
+}
+
 /**
  * Mengambil konfigurasi SMTP aktif dari AppState (database)
  * dengan fallback ke environment variables (.env).
@@ -111,12 +129,13 @@ export function buildHtmlEmail({
   ctaText = '',
   ctaUrl = '',
   accentColor = '#2563eb', // Default Blue
-  companyName = 'PeopleHub HRMS',
+  companyName = 'San PeopleHub',
   recipientName = '',
 }) {
   const formattedBody = formatBodyToHtml(body)
-  const appBaseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
-  const fullCtaUrl = ctaUrl?.startsWith('http') ? ctaUrl : `${appBaseUrl}${ctaUrl}`
+  const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || process.env.APP_URL || 'https://san-peoplehub.my.id').replace(/\/$/, '')
+  const fullCtaUrl = ctaUrl?.startsWith('http') ? ctaUrl : `${appBaseUrl}${ctaUrl?.startsWith('/') ? '' : '/'}${ctaUrl || ''}`
+  const brandInitial = (companyName || 'S').trim().charAt(0).toUpperCase()
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -154,7 +173,7 @@ export function buildHtmlEmail({
                 <tr>
                   <td>
                     <div style="font-size: 18px; font-weight: 800; color: #0f172a; letter-spacing: -0.025em; display: inline-flex; align-items: center; gap: 8px;">
-                      <span style="background-color: ${accentColor}; color: #ffffff; width: 28px; height: 28px; display: inline-block; text-align: center; line-height: 28px; border-radius: 8px; font-size: 14px; font-weight: 900;">P</span>
+                      <span style="background-color: ${accentColor}; color: #ffffff; width: 28px; height: 28px; display: inline-block; text-align: center; line-height: 28px; border-radius: 8px; font-size: 14px; font-weight: 900;">${brandInitial}</span>
                       <span style="vertical-align: middle;">${companyName}</span>
                     </div>
                   </td>
@@ -213,7 +232,7 @@ export function buildHtmlEmail({
                 ${companyName} &bull; Human Capital Management System
               </p>
               <p style="margin: 0; font-size: 11px; color: #94a3b8; line-height: 1.5;">
-                Email ini dibuat secara otomatis oleh sistem PeopleHub. Harap tidak membalas langsung ke alamat email ini.<br/>
+                Email ini dibuat secara otomatis oleh sistem ${companyName}. Harap tidak membalas langsung ke alamat email ini.<br/>
                 Jika Anda memiliki pertanyaan, silakan hubungi tim HR atau Administrator sistem.
               </p>
             </td>
@@ -275,32 +294,35 @@ export async function sendTestEmail({ to, smtpConfig }) {
   if (!to) throw new Error('Alamat email penerima wajib diisi.')
 
   const config = smtpConfig || (await getSmtpConfig())
+  const branding = await getEmailBranding()
+  const brandName = (!config.fromName || config.fromName === 'PeopleHub HRMS') ? branding.companyName : config.fromName
   const transporter = createTransporter(config)
 
-  const testTitle = 'Uji Koneksi Server Email (SMTP PeopleHub)'
-  const testBody = `Halo,\n\nIni adalah email tes konfirmasi dari **${config.fromName || 'PeopleHub'}**.\n\nJika Anda menerima email ini, berarti konfigurasi SMTP server Anda telah **berhasil terhubung** dengan baik dan siap digunakan untuk pengiriman notifikasi otomatis.\n\nDetail Koneksi:\n- **SMTP Host:** ${config.host}\n- **Port:** ${config.port}\n- **Protokol:** ${config.secure ? 'SSL/TLS' : 'STARTTLS'}\n- **Akun Pengirim:** ${config.fromEmail}\n- **Waktu Uji:** ${new Date().toLocaleString('id-ID')}`
+  const testTitle = `Uji Koneksi Server Email (SMTP ${brandName})`
+  const testBody = `Halo,\n\nIni adalah email tes konfirmasi dari **${brandName}**.\n\nJika Anda menerima email ini, berarti konfigurasi SMTP server Anda telah **berhasil terhubung** dengan baik dan siap digunakan untuk pengiriman notifikasi otomatis.\n\nDetail Koneksi:\n- **SMTP Host:** ${config.host}\n- **Port:** ${config.port}\n- **Protokol:** ${config.secure ? 'SSL/TLS' : 'STARTTLS'}\n- **Akun Pengirim:** ${config.fromEmail}\n- **Waktu Uji:** ${new Date().toLocaleString('id-ID')}`
 
   const html = buildHtmlEmail({
     title: testTitle,
     body: testBody,
-    ctaText: 'Buka Portal PeopleHub',
+    ctaText: `Buka Portal ${brandName}`,
     ctaUrl: '/sysadmin/settings/notification-setup',
     accentColor: '#10b981', // Hijau Sukses
-    companyName: config.fromName || 'PeopleHub HRMS',
+    companyName: brandName,
   })
 
+  const fromAddr = config.fromEmail ? `"${brandName}" <${config.fromEmail}>` : config.from
   const info = await transporter.sendMail({
-    from: config.from,
+    from: fromAddr,
     to,
     replyTo: config.replyTo,
-    subject: `[Uji Berhasil] Konfigurasi Email SMTP PeopleHub`,
+    subject: `[Uji Berhasil] Konfigurasi Email SMTP ${brandName}`,
     text: testBody,
     html,
   })
 
   await appendEmailLog({
     to,
-    subject: `[Uji Berhasil] Konfigurasi Email SMTP PeopleHub`,
+    subject: `[Uji Berhasil] Konfigurasi Email SMTP ${brandName}`,
     eventKey: 'smtp_test',
     status: 'sent',
     messageId: info.messageId,
@@ -325,6 +347,8 @@ export async function sendNotificationEmail({
   customHtml = null,
 }) {
   const config = await getSmtpConfig()
+  const branding = await getEmailBranding()
+  const brandName = (!config.fromName || config.fromName === 'PeopleHub HRMS') ? branding.companyName : config.fromName
   const targetTo = config.redirectAllTo || to
   const resolvedSubject = resolveTemplate(subject, variables)
   const resolvedBody = resolveTemplate(body, variables)
@@ -348,14 +372,15 @@ export async function sendNotificationEmail({
     ctaText,
     ctaUrl: resolvedCtaUrl,
     accentColor,
-    companyName: config.fromName || 'PeopleHub HRMS',
+    companyName: brandName,
     recipientName: recipientName || variables.employee_name || '',
   })
 
   try {
     const transporter = createTransporter(config)
+    const fromAddr = config.fromEmail ? `"${brandName}" <${config.fromEmail}>` : config.from
     const info = await transporter.sendMail({
-      from: config.from,
+      from: fromAddr,
       to: targetTo,
       replyTo: config.replyTo,
       subject: resolvedSubject,
