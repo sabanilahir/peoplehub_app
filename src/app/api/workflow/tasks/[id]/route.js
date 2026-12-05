@@ -226,6 +226,66 @@ export async function GET(req, { params }) {
       })
     }
 
+    // 4. Tugas Petty Cash / Reimbursement / Manpower (BPM Engine)
+    if (type === 'petty_cash' || type === 'reimbursement' || type === 'manpower') {
+      const modelMap = {
+        petty_cash: prisma.pettyCashRequest,
+        reimbursement: prisma.reimbursementRequest,
+        manpower: prisma.manpowerRequest,
+      }
+      const record = await modelMap[type].findUnique({ where: { id: numId } })
+      if (!record) {
+        return Response.json({ success: false, error: 'Pengajuan workflow tidak ditemukan' }, { status: 404 })
+      }
+      const steps = Array.isArray(record.steps) ? record.steps : []
+      const pendingStep = steps.find((s) => s.status === 'Pending') || steps[Math.max(0, (record.currentStep || 1) - 1)]
+      const typeLabelMap = {
+        petty_cash: 'Pengajuan Petty Cash',
+        reimbursement: 'Reimbursement',
+        manpower: 'Permintaan SDM',
+      }
+      const amountVal = Number(record.amount || 0)
+      return Response.json({
+        success: true,
+        data: {
+          id: `${type}-${record.id}`,
+          taskId: record.id,
+          category: type,
+          type: typeLabelMap[type],
+          title:
+            type === 'manpower'
+              ? `${record.requestNumber} · ${record.positionTitle} (${record.headcount} Org)`
+              : `${record.requestNumber} · ${record.title}`,
+          applicantName: record.requesterName || 'Pemohon',
+          applicantNik: record.requesterNik || '-',
+          applicantDept: record.department || '-',
+          applicantPosition: record.requesterPosition || 'Staff',
+          leaveType: typeLabelMap[type],
+          startDate: record.createdAt?.toISOString().slice(0, 10) || '',
+          endDate: record.createdAt?.toISOString().slice(0, 10) || '',
+          durationText:
+            type === 'manpower'
+              ? `${record.headcount || 1} Orang`
+              : `Rp ${amountVal.toLocaleString('id-ID')}`,
+          note: record.description || record.justification || '-',
+          attachment: record.receiptUrl || null,
+          status: record.status,
+          currentStep: pendingStep?.label || record.status,
+          steps,
+          payrollImpact:
+            type === 'petty_cash'
+              ? `Jika dicairkan, saldo Petty Cash ${record.department} bertambah +Rp ${amountVal.toLocaleString('id-ID')}`
+              : type === 'reimbursement'
+              ? record.fundingSource === 'POTONG_PETTY_CASH'
+                ? `Memotong saldo Petty Cash (${record.pettyCashDepartment || 'GA'}) -Rp ${amountVal.toLocaleString('id-ID')}`
+                : `Transfer Bank / Payroll +Rp ${amountVal.toLocaleString('id-ID')}`
+              : `Jika disetujui, dapat langsung diterbitkan ke Job Requisition`,
+          payrollTone: type === 'reimbursement' && record.fundingSource === 'POTONG_PETTY_CASH' ? 'amber' : 'blue',
+          createdAt: record.createdAt,
+        },
+      })
+    }
+
     return Response.json({ success: false, error: 'Tipe tugas tidak valid' }, { status: 400 })
   } catch (error) {
     console.error('[API /api/workflow/tasks/[id] GET] Error:', error)

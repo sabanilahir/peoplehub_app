@@ -282,13 +282,23 @@ export default function TaskInboxPage() {
                 {/* Left Section: Details */}
                 <div className="flex-1 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
-                        isLeave ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {isLeave ? '🏖️ Cuti / Izin' : '⚡ Lembur'}
-                    </span>
+                    {(() => {
+                      const catBadge =
+                        t.category === 'leave'
+                          ? { cls: 'bg-blue-100 text-blue-800', label: '🏖️ Cuti / Izin' }
+                          : t.category === 'petty_cash'
+                          ? { cls: 'bg-amber-100 text-amber-800', label: '💰 Petty Cash' }
+                          : t.category === 'reimbursement'
+                          ? { cls: 'bg-purple-100 text-purple-800', label: '🧾 Reimbursement' }
+                          : t.category === 'manpower'
+                          ? { cls: 'bg-indigo-100 text-indigo-800', label: '👥 Manpower' }
+                          : { cls: 'bg-emerald-100 text-emerald-800', label: '⚡ Lembur' }
+                      return (
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${catBadge.cls}`}>
+                          {catBadge.label}
+                        </span>
+                      )
+                    })()}
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
                       Menunggu Approval
                     </span>

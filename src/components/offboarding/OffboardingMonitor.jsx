@@ -241,6 +241,7 @@ function CaseView({ t, c, currentUser, flash }) {
   const [empAssets, setEmpAssets] = useState([])
   const [assetsLoading, setAssetsLoading] = useState(true)
   const [returningAssetId, setReturningAssetId] = useState(null)
+  const [confirmReturnAsset, setConfirmReturnAsset] = useState(null)
 
   const loadEmpAssets = async () => {
     if (!emp?.id) return
@@ -266,7 +267,7 @@ function CaseView({ t, c, currentUser, flash }) {
   )
 
   const handleQuickReturn = async (asset) => {
-    if (!window.confirm(t(`Kembalikan aset ${asset.name} (${asset.assetCode}) dan cetak BAST?`, `Return asset ${asset.name} (${asset.assetCode}) and download BAST?`))) return
+    setConfirmReturnAsset(null)
     setReturningAssetId(asset.id)
     try {
       const actionDate = todayStr()
@@ -427,7 +428,7 @@ function CaseView({ t, c, currentUser, flash }) {
                     </p>
                   </div>
                   <button
-                    onClick={() => handleQuickReturn(asset)}
+                    onClick={() => setConfirmReturnAsset(asset)}
                     disabled={returningAssetId === asset.id}
                     className='px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 disabled:opacity-50 transition'>
                     {returningAssetId === asset.id
@@ -470,6 +471,38 @@ function CaseView({ t, c, currentUser, flash }) {
           )}
         </div>
       </div>
+
+      {confirmReturnAsset && (
+        <div className='fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4'>
+          <div className='bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4'>
+            <h3 className='text-base font-bold text-gray-900'>
+              {t('Konfirmasi Pengembalian Aset & Cetak BAST', 'Confirm Asset Return & Download BAST')}
+            </h3>
+            <p className='text-sm text-gray-600'>
+              {t(
+                `Kembalikan aset ${confirmReturnAsset.name} (${confirmReturnAsset.assetCode}) dari ${emp.name} dan cetak Berita Acara Serah Terima (BAST)?`,
+                `Return asset ${confirmReturnAsset.name} (${confirmReturnAsset.assetCode}) from ${emp.name} and download BAST?`
+              )}
+            </p>
+            <div className='flex justify-end gap-2 pt-2'>
+              <button
+                type='button'
+                onClick={() => setConfirmReturnAsset(null)}
+                className='px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50'
+              >
+                {t('Batal', 'Cancel')}
+              </button>
+              <button
+                type='button'
+                onClick={() => handleQuickReturn(confirmReturnAsset)}
+                className='px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-sm font-semibold text-white'
+              >
+                {t('Ya, Kembalikan & Cetak BAST', 'Yes, Return & Download BAST')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

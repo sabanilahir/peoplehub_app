@@ -72,6 +72,8 @@ export default function PettyCashWorkflowPage() {
     setTimeout(() => setToast(''), 3500)
   }
 
+  const [confirmModal, setConfirmModal] = useState(null)
+
   const loadData = async () => {
     setLoading(true)
     setError('')
@@ -168,9 +170,32 @@ export default function PettyCashWorkflowPage() {
     }
   }
 
-  const handleAction = async (reqItem, action) => {
+  const handleAction = (reqItem, action) => {
     const labelMap = { approve: 'Setujui tahap ini', disburse: 'Cairkan dana & tambah saldo', reject: 'Tolak pengajuan' }
-    if (!window.confirm(`${labelMap[action]} untuk ${reqItem.requestNumber}?`)) return
+    setConfirmModal({
+      item: reqItem,
+      action,
+      title: labelMap[action] || 'Konfirmasi Aksi',
+      message: `${labelMap[action]} untuk ${reqItem.requestNumber}?`,
+    })
+  }
+
+  const executeConfirmedAction = async () => {
+    if (!confirmModal) return
+    const { item: reqItem, action } = confirmModal
+    setConfirmModal(null)
+    if (action === 'delete') {
+      try {
+        const res = await fetch(`/api/workflow/petty-cash?id=${reqItem.id}`, { method: 'DELETE' })
+        const json = await res.json()
+        if (!json.success) throw new Error(json.error || 'Gagal menghapus')
+        await loadData()
+        showToast(`Pengajuan ${reqItem.requestNumber} dihapus.`)
+      } catch (err) {
+        setError(err.message)
+      }
+      return
+    }
     try {
       const res = await fetch('/api/workflow/petty-cash', {
         method: 'PUT',
@@ -191,17 +216,13 @@ export default function PettyCashWorkflowPage() {
     }
   }
 
-  const handleDelete = async (reqItem) => {
-    if (!window.confirm(`Hapus pengajuan ${reqItem.requestNumber}?`)) return
-    try {
-      const res = await fetch(`/api/workflow/petty-cash?id=${reqItem.id}`, { method: 'DELETE' })
-      const json = await res.json()
-      if (!json.success) throw new Error(json.error || 'Gagal menghapus')
-      await loadData()
-      showToast(`Pengajuan ${reqItem.requestNumber} dihapus.`)
-    } catch (err) {
-      setError(err.message)
-    }
+  const handleDelete = (reqItem) => {
+    setConfirmModal({
+      item: reqItem,
+      action: 'delete',
+      title: 'Hapus Pengajuan Petty Cash',
+      message: `Hapus pengajuan ${reqItem.requestNumber}?`,
+    })
   }
 
   return (
@@ -708,6 +729,35 @@ export default function PettyCashWorkflowPage() {
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-base font-bold text-gray-900">{confirmModal.title}</h3>
+            <p className="text-sm text-gray-600">{confirmModal.message}</p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={executeConfirmedAction}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold text-white ${
+                  confirmModal.action === 'reject' || confirmModal.action === 'delete'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                Ya, Lanjutkan
+              </button>
             </div>
           </div>
         </div>
