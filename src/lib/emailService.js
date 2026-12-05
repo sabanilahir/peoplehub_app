@@ -326,22 +326,21 @@ export async function sendNotificationEmail({
 }) {
   const config = await getSmtpConfig()
   const targetTo = config.redirectAllTo || to
+  const resolvedSubject = resolveTemplate(subject, variables)
+  const resolvedBody = resolveTemplate(body, variables)
+  const resolvedCtaUrl = resolveTemplate(ctaUrl, variables)
 
   if (!config.active) {
     console.log(`[EmailService] Pengiriman email sedang NONAKTIF (Mode Siaga - email pengirim belum diset/diaktifkan). Event: ${eventKey}`)
     await appendEmailLog({
       to: targetTo,
-      subject,
+      subject: resolvedSubject,
       eventKey,
       status: 'skipped',
       error: 'Pengiriman email dinonaktifkan (Mode Siaga - email pengirim belum diset/diaktifkan).',
     })
     return { success: true, skipped: true, message: 'Pengiriman email dinonaktifkan (Mode Siaga - email pengirim belum aktif).' }
   }
-
-  const resolvedSubject = resolveTemplate(subject, variables)
-  const resolvedBody = resolveTemplate(body, variables)
-  const resolvedCtaUrl = resolveTemplate(ctaUrl, variables)
 
   const html = customHtml || buildHtmlEmail({
     title: resolvedSubject,
