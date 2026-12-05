@@ -1,5 +1,6 @@
 'use client'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useRecruitmentStore, REQ_STATUSES, REQ_PRIORITIES, EMPLOYMENT_TYPES, isPublished, publishStatus } from '@/store/recruitmentStore'
 import { useStructureStore } from '@/store/structureStore'
 import { useAuthStore } from '@/store/authStore'
@@ -17,6 +18,32 @@ const EMPTY_FORM = {
   positionId: '', headcountId: '', publicTitle: '', jobDescription: '', departmentId: '', companyId: '', employmentType: 'Permanent',
   headcount: 1, priority: 'Medium', status: 'Open', targetDate: '',
   publishStartDate: '', publishEndDate: '', notes: '',
+}
+
+function ManpowerPrefillSync({ positions, onPrefill }) {
+  const searchParams = useSearchParams()
+  const fromManpower = searchParams.get('fromManpower')
+  const publicTitle = searchParams.get('publicTitle') || ''
+  const headcount = searchParams.get('headcount') || '1'
+  const priority = searchParams.get('priority') || 'Medium'
+  const notes = searchParams.get('notes') || ''
+
+  useEffect(() => {
+    if (fromManpower === '1' && publicTitle) {
+      const matchedPos = (positions || []).find(
+        p => p.name?.toLowerCase() === publicTitle.toLowerCase()
+      )
+      onPrefill({
+        publicTitle,
+        positionId: matchedPos ? String(matchedPos.id) : '',
+        headcount: Number(headcount) || 1,
+        priority,
+        notes,
+      })
+    }
+  }, [fromManpower, publicTitle, headcount, priority, notes])
+
+  return null
 }
 
 export default function JobRequisitionPage() {
@@ -168,6 +195,12 @@ export default function JobRequisitionPage() {
 
   return (
     <div>
+      <Suspense fallback={null}>
+        <ManpowerPrefillSync
+          positions={positions}
+          onPrefill={(patch) => setModal({ mode: 'add', form: { ...EMPTY_FORM, ...patch } })}
+        />
+      </Suspense>
       <PageHeader
         icon='💼'
         title='Job Requisition'

@@ -78,6 +78,7 @@ export default function OvertimeManagementPage() {
   const [hrNote, setHrNote] = useState('')
   const [rejectReason, setRejectReason] = useState('')
   const [showRejectInput, setShowRejectInput] = useState(false)
+  const [showHeaderBpmn, setShowHeaderBpmn] = useState(false)
 
   // ── State Filter ──
   const [search, setSearch] = useState('')
@@ -398,6 +399,13 @@ export default function OvertimeManagementPage() {
               <span>🧮</span> Kalkulator HO
             </Link>
           )}
+          <button
+            type="button"
+            onClick={() => setShowHeaderBpmn(true)}
+            className="px-3.5 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
+          >
+            <span>🔀</span> Alur BPMN
+          </button>
           {isSuperadmin && (
             <Link
               href="/sysadmin/workflow/designer?id=4"
@@ -1032,6 +1040,29 @@ export default function OvertimeManagementPage() {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Preview Alur BPMN Read-Only */}
+      {showHeaderBpmn && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="text-base font-bold text-gray-900">
+                Alur Workflow Persetujuan Lembur (Flowable BPMN 2.0)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowHeaderBpmn(false)}
+                className="px-2.5 py-1 rounded-lg text-gray-500 hover:bg-gray-100 text-sm font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-5">
+              <BpmnViewerComponent xml={OVERTIME_REQUEST_BPMN_XML} height="360px" />
             </div>
           </div>
         </div>

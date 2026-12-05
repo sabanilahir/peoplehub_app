@@ -26,9 +26,20 @@ export default function TeamAttendancePage() {
 
   const dates = [...new Set(records.map(r => r.date))].sort((a,b) => b.localeCompare(a))
   const [selDate, setSelDate] = useState(dates[0] || '')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
 
   const dayRecords = records.filter(r => r.date === selDate)
   const activeEmps = employees.filter(e => e.status === 'Active')
+  const filteredEmps = activeEmps.filter(emp => {
+    const q = searchQuery.trim().toLowerCase()
+    if (q && !emp.name?.toLowerCase().includes(q) && !emp.nik?.toLowerCase().includes(q)) return false
+    if (statusFilter !== 'ALL') {
+      const rec = dayRecords.find(r => r.userId === emp.id)
+      if (!rec || rec.status !== statusFilter) return false
+    }
+    return true
+  })
 
   const summary = (status) => dayRecords.filter(r => r.status === status).length
 
@@ -74,6 +85,22 @@ export default function TeamAttendancePage() {
         icon='👥'
         bodyClass='p-0'
       >
+        <div className='p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 bg-gray-50/50'>
+          <input
+            type='text'
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder={t('Cari nama atau NIK karyawan...', 'Search employee name or NIK...')}
+            className='w-full sm:w-64 px-3 py-1.5 text-xs border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500'
+          />
+          <FilterBar>
+            {['ALL', 'Present', 'Late', 'Absent', 'Leave'].map(st => (
+              <FilterPill key={st} active={statusFilter === st} onClick={() => setStatusFilter(st)}>
+                {st === 'ALL' ? t('Semua', 'All') : st}
+              </FilterPill>
+            ))}
+          </FilterBar>
+        </div>
         <DataTable
           columns={[
             { label: t('Nama', 'Name') },
@@ -83,7 +110,7 @@ export default function TeamAttendancePage() {
           ]}
           className='ring-0 shadow-none rounded-none'
         >
-          {activeEmps.length ? activeEmps.map(emp => {
+          {filteredEmps.length ? filteredEmps.map(emp => {
             const rec = dayRecords.find(r => r.userId === emp.id)
             return (
               <Tr key={emp.id}>

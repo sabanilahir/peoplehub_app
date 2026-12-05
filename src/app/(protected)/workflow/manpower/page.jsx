@@ -366,7 +366,7 @@ export default function ManpowerWorkflowPage() {
                         {r.status === 'Approved' && (
                           <>
                             <Link
-                              href="/hr/recruitment/job-requisition"
+                              href={`/hr/recruitment/job-requisition?fromManpower=1&publicTitle=${encodeURIComponent(r.positionTitle || '')}&headcount=${r.headcount || 1}&priority=${encodeURIComponent(r.priority === 'Urgent' ? 'High' : 'Medium')}&notes=${encodeURIComponent(`Dari Manpower Request ${r.requestNumber} (${r.division || ''} / ${r.department || ''})`)}`}
                               className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100"
                             >
                               Buka Recruitment →
