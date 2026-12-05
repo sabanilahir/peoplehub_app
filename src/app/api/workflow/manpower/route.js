@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { startBpmProcess, advanceBpmTask } from '@/lib/flowable/bpmRunner'
 import { MANPOWER_REQUEST_BPMN_XML } from '@/lib/flowable/definitions/manpowerRequestBpmn'
+import { notifyWorkflowEvent } from '@/lib/workflow/workflowEmailHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -126,6 +127,19 @@ export async function POST(req) {
       },
     })
 
+    notifyWorkflowEvent({
+      eventKey: 'manpower_requested',
+      variables: {
+        approver_name: STEP_META[0].label,
+        request_number: created.requestNumber,
+        employee_name: created.requesterName,
+        department: created.department,
+        position_title: created.positionTitle,
+        headcount: String(created.headcount || 1),
+        priority: created.priority || 'Normal',
+      },
+    }).catch(() => {})
+
     return NextResponse.json({ success: true, data: created }, { status: 201 })
   } catch (err) {
     console.error('[API Manpower POST]:', err)
@@ -148,7 +162,21 @@ export async function PUT(req) {
         where: { id: record.id },
         data: { status: 'Fulfilled' },
       })
-      return NextResponse.json({ success: true, data: updated })
+      notifyWorkflowEvent({
+      eventKey: 'manpower_status_update',
+      variables: {
+        employee_name: updated.requesterName,
+        request_number: updated.requestNumber,
+        position_title: updated.positionTitle,
+        headcount: String(updated.headcount || 1),
+        status: updated.status,
+        actor_name: actorName,
+        note: note || '-',
+      },
+      accentColor: updated.status === 'Rejected' ? '#dc2626' : '#059669',
+    }).catch(() => {})
+
+    return NextResponse.json({ success: true, data: updated })
     }
 
     if (record.status === 'Approved' || record.status === 'Fulfilled' || record.status === 'Rejected') {
@@ -210,6 +238,20 @@ export async function PUT(req) {
         steps,
       },
     })
+
+    notifyWorkflowEvent({
+      eventKey: 'manpower_status_update',
+      variables: {
+        employee_name: updated.requesterName,
+        request_number: updated.requestNumber,
+        position_title: updated.positionTitle,
+        headcount: String(updated.headcount || 1),
+        status: updated.status,
+        actor_name: actorName,
+        note: note || '-',
+      },
+      accentColor: updated.status === 'Rejected' ? '#dc2626' : '#059669',
+    }).catch(() => {})
 
     return NextResponse.json({ success: true, data: updated })
   } catch (err) {

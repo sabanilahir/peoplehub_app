@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getTask, getTaskVariables } from '@/lib/flowable/client'
 import { advanceBpmTask } from '@/lib/flowable/bpmRunner'
 import { creditPettyCashFund, deductPettyCashFund } from '@/lib/workflow/pettyCashLedgerHelper'
+import { notifyWorkflowEvent } from '@/lib/workflow/workflowEmailHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -371,6 +372,20 @@ export async function POST(req, { params }) {
             steps,
           },
         })
+        notifyWorkflowEvent({
+          eventKey: 'leave_status_update',
+          variables: {
+            employee_name: updated.employeeName || 'Karyawan',
+            leave_type: updated.leaveTypeName || 'Cuti',
+            start_date: updated.startDate,
+            end_date: updated.endDate,
+            total_days: String(updated.days || 1),
+            status: 'Rejected',
+            approver_name: approverName || 'Approver',
+            note: note || '-',
+          },
+          accentColor: '#dc2626',
+        }).catch(() => {})
         return Response.json({
           success: true,
           message: 'Permohonan cuti telah ditolak.',
@@ -416,6 +431,20 @@ export async function POST(req, { params }) {
             steps,
           },
         })
+        notifyWorkflowEvent({
+          eventKey: 'leave_status_update',
+          variables: {
+            employee_name: updated.employeeName || 'Karyawan',
+            leave_type: updated.leaveTypeName || 'Cuti',
+            start_date: updated.startDate,
+            end_date: updated.endDate,
+            total_days: String(updated.days || 1),
+            status: 'Approved',
+            approver_name: approverName || 'Approver',
+            note: note || '-',
+          },
+          accentColor: '#059669',
+        }).catch(() => {})
 
         return Response.json({
           success: true,
@@ -442,7 +471,19 @@ export async function POST(req, { params }) {
           status: newStatus,
           approvedById: approverId ? Number(approverId) : null,
         },
+        include: { employee: { select: { name: true } } },
       })
+      notifyWorkflowEvent({
+        eventKey: 'overtime_status_update',
+        variables: {
+          employee_name: updated.employee?.name || 'Karyawan',
+          date: updated.date,
+          total_hours: String(updated.totalHours || 0),
+          status: newStatus,
+          approver_name: approverName || 'Approver',
+        },
+        accentColor: newStatus === 'Rejected' ? '#dc2626' : '#059669',
+      }).catch(() => {})
 
       return Response.json({
         success: true,
@@ -539,6 +580,28 @@ export async function POST(req, { params }) {
           ...(nextStatus === 'Disbursed' ? { disbursedAt: nowIso, disbursedBy: approverName || 'Approver' } : {}),
         },
       })
+
+      const evKeyMap = {
+        petty_cash: 'petty_cash_status_update',
+        reimbursement: 'reimbursement_status_update',
+        manpower: 'manpower_status_update',
+      }
+      notifyWorkflowEvent({
+        eventKey: evKeyMap[type],
+        variables: {
+          employee_name: updated.requesterName || 'Pemohon',
+          request_number: updated.requestNumber,
+          title: updated.title || updated.positionTitle || '-',
+          department: updated.department || '-',
+          position_title: updated.positionTitle || '-',
+          headcount: String(updated.headcount || 1),
+          amount: updated.amount ? `Rp ${Number(updated.amount).toLocaleString('id-ID')}` : '-',
+          status: updated.status,
+          actor_name: approverName || 'Approver',
+          note: note || '-',
+        },
+        accentColor: updated.status === 'Rejected' ? '#dc2626' : '#059669',
+      }).catch(() => {})
 
       return Response.json({
         success: true,

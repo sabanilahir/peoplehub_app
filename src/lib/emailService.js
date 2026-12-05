@@ -29,6 +29,7 @@ export async function getSmtpConfig() {
   const fromName = dbSmtp?.fromName || 'PeopleHub HRMS'
   const fromEmail = dbSmtp?.fromEmail || (process.env.SMTP_FROM && !process.env.SMTP_FROM.includes('example.com') ? process.env.SMTP_FROM : user)
   const replyTo = dbSmtp?.replyTo || ''
+  const redirectAllTo = (dbSmtp?.redirectAllTo !== undefined ? dbSmtp.redirectAllTo : (process.env.EMAIL_REDIRECT_TO || '')).trim()
   
   // Pengiriman hanya dianggap siap jika host, user, dan pass terisi bukan dummy
   const isReady = Boolean(host && user && pass && !host.includes('example.com'))
@@ -45,6 +46,7 @@ export async function getSmtpConfig() {
     fromEmail,
     from: fromEmail ? `"${fromName}" <${fromEmail}>` : `"${fromName}" <no-reply@peoplehub.local>`,
     replyTo: replyTo || fromEmail,
+    redirectAllTo,
     active,
     isReady,
   }
@@ -323,11 +325,12 @@ export async function sendNotificationEmail({
   customHtml = null,
 }) {
   const config = await getSmtpConfig()
+  const targetTo = config.redirectAllTo || to
 
   if (!config.active) {
     console.log(`[EmailService] Pengiriman email sedang NONAKTIF (Mode Siaga - email pengirim belum diset/diaktifkan). Event: ${eventKey}`)
     await appendEmailLog({
-      to,
+      to: targetTo,
       subject,
       eventKey,
       status: 'skipped',
@@ -354,7 +357,7 @@ export async function sendNotificationEmail({
     const transporter = createTransporter(config)
     const info = await transporter.sendMail({
       from: config.from,
-      to,
+      to: targetTo,
       replyTo: config.replyTo,
       subject: resolvedSubject,
       text: resolvedBody,
@@ -362,7 +365,7 @@ export async function sendNotificationEmail({
     })
 
     await appendEmailLog({
-      to,
+      to: targetTo,
       subject: resolvedSubject,
       eventKey,
       status: 'sent',
@@ -371,9 +374,9 @@ export async function sendNotificationEmail({
 
     return { success: true, messageId: info.messageId }
   } catch (error) {
-    console.error(`[EmailService] Gagal mengirim email (${eventKey}) ke ${to}:`, error)
+    console.error(`[EmailService] Gagal mengirim email (${eventKey}) ke ${targetTo}:`, error)
     await appendEmailLog({
-      to,
+      to: targetTo,
       subject: resolvedSubject,
       eventKey,
       status: 'failed',

@@ -2,6 +2,7 @@
 import { prisma } from '@/lib/prisma'
 import { getOvertimeConfig } from '@/lib/overtimeConfigService'
 import { getSalaryBreakdownConfig } from '@/lib/odooWageService'
+import { notifyWorkflowEvent } from '@/lib/workflow/workflowEmailHelper'
 import {
   calcHoOvertimeRate,
   calcHoOvertimeFee,
@@ -289,6 +290,19 @@ export async function POST(req) {
       console.warn('[Flowable Overtime startProcess warning]:', flowErr.message)
     }
 
+    notifyWorkflowEvent({
+      eventKey: 'overtime_requested',
+      variables: {
+        approver_name: created.customData?.approverName || 'Atasan Langsung',
+        employee_name: created.employee?.name || 'Karyawan',
+        date: created.date,
+        start_time: created.startTime,
+        end_time: created.endTime,
+        total_hours: String(created.totalHours || 0),
+        task_note: created.taskNote || '-',
+      },
+    }).catch(() => {})
+
     return Response.json({ success: true, data: created }, { status: 201 })
   } catch (error) {
     console.error('[API /api/overtime POST] Error:', error)
@@ -449,6 +463,20 @@ export async function PUT(req) {
         },
       },
     })
+
+    if (updateData.status === 'Approved' || updateData.status === 'Rejected') {
+      notifyWorkflowEvent({
+        eventKey: 'overtime_status_update',
+        variables: {
+          employee_name: updated.employee?.name || 'Karyawan',
+          date: updated.date,
+          total_hours: String(updated.totalHours || 0),
+          status: updated.status,
+          approver_name: 'Atasan / HR',
+        },
+        accentColor: updated.status === 'Rejected' ? '#dc2626' : '#059669',
+      }).catch(() => {})
+    }
 
     return Response.json({ success: true, data: updated })
   } catch (error) {

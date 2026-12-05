@@ -1,6 +1,7 @@
 // src/app/api/leave/requests/[id]/route.js
 import { prisma } from '@/lib/prisma'
 import { deleteProcessInstance, getTasks, completeTask } from '@/lib/flowable/client'
+import { notifyWorkflowEvent } from '@/lib/workflow/workflowEmailHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -140,6 +141,20 @@ export async function PUT(req, { params }) {
         },
       })
       await syncAppStateLeave(id, 'Rejected', steps)
+      notifyWorkflowEvent({
+        eventKey: 'leave_status_update',
+        variables: {
+          employee_name: updated.employeeName || 'Karyawan',
+          leave_type: updated.leaveTypeName || 'Cuti',
+          start_date: updated.startDate,
+          end_date: updated.endDate,
+          total_days: String(updated.days || 1),
+          status: 'Rejected',
+          approver_name: approverName || 'Approver',
+          note: note || '-',
+        },
+        accentColor: '#dc2626',
+      }).catch(() => {})
       return Response.json({ success: true, data: updated })
     }
 
@@ -170,6 +185,18 @@ export async function PUT(req, { params }) {
             },
           })
           await syncAppStateLeave(id, 'Pending', steps)
+          notifyWorkflowEvent({
+            eventKey: 'leave_requested',
+            variables: {
+              approver_name: steps[pendingIdx + 1]?.approverName || 'Approver Berikutnya',
+              employee_name: updated.employeeName || 'Karyawan',
+              leave_type: updated.leaveTypeName || 'Cuti',
+              start_date: updated.startDate,
+              end_date: updated.endDate,
+              total_days: String(updated.days || 1),
+              reason: updated.reason || '-',
+            },
+          }).catch(() => {})
           return Response.json({ success: true, data: updated })
         }
       }
@@ -183,6 +210,20 @@ export async function PUT(req, { params }) {
         },
       })
       await syncAppStateLeave(id, 'Approved', steps)
+      notifyWorkflowEvent({
+        eventKey: 'leave_status_update',
+        variables: {
+          employee_name: updated.employeeName || 'Karyawan',
+          leave_type: updated.leaveTypeName || 'Cuti',
+          start_date: updated.startDate,
+          end_date: updated.endDate,
+          total_days: String(updated.days || 1),
+          status: 'Approved',
+          approver_name: approverName || 'Approver',
+          note: note || '-',
+        },
+        accentColor: '#059669',
+      }).catch(() => {})
       return Response.json({ success: true, data: updated })
     }
   } catch (error) {

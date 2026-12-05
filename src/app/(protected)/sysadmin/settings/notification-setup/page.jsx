@@ -411,6 +411,22 @@ export default function NotificationSetupPage() {
                     />
                   </FormField>
                 </div>
+
+                <div className='sm:col-span-2'>
+                  <FormField
+                    label='Redirect Semua Notifikasi Email Ke (Mode QA/Dev)'
+                    hint='Jika diisi, seluruh notifikasi email sistem akan dialihkan ke alamat ini'
+                  >
+                    <Input
+                      value={smtp.redirectAllTo || ''}
+                      onChange={(e) => {
+                        setSmtp({ redirectAllTo: e.target.value })
+                        flashSaved()
+                      }}
+                      placeholder='contoh: rihalbani10@gmail.com (kosongkan untuk produksi normal)'
+                    />
+                  </FormField>
+                </div>
               </div>
             </SectionCard>
           </div>

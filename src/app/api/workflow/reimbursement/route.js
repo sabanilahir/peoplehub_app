@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { startBpmProcess, advanceBpmTask } from '@/lib/flowable/bpmRunner'
 import { REIMBURSEMENT_BPMN_XML } from '@/lib/flowable/definitions/reimbursementRequestBpmn'
 import { ensureDefaultFunds, deductPettyCashFund } from '@/lib/workflow/pettyCashLedgerHelper'
+import { notifyWorkflowEvent } from '@/lib/workflow/workflowEmailHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -123,6 +124,19 @@ export async function POST(req) {
       },
     })
 
+    notifyWorkflowEvent({
+      eventKey: 'reimbursement_requested',
+      variables: {
+        approver_name: STEP_META[0].label,
+        request_number: created.requestNumber,
+        employee_name: created.requesterName,
+        category: created.category,
+        title: created.title,
+        amount: `Rp ${Number(created.amount || 0).toLocaleString('id-ID')}`,
+        funding_source: created.fundingSource === 'POTONG_PETTY_CASH' ? `Potong Petty Cash (${created.pettyCashDepartment || 'GA'})` : 'Transfer Bank',
+      },
+    }).catch(() => {})
+
     return NextResponse.json({ success: true, data: created }, { status: 201 })
   } catch (err) {
     console.error('[API Reimbursement POST]:', err)
@@ -215,6 +229,20 @@ export async function PUT(req) {
         ...(nextStatus === 'Disbursed' ? { disbursedAt: nowIso, disbursedBy: actorName } : {}),
       },
     })
+
+    notifyWorkflowEvent({
+      eventKey: 'reimbursement_status_update',
+      variables: {
+        employee_name: updated.requesterName,
+        request_number: updated.requestNumber,
+        title: updated.title,
+        amount: `Rp ${Number(updated.amount || 0).toLocaleString('id-ID')}`,
+        status: updated.status,
+        actor_name: actorName,
+        note: note || '-',
+      },
+      accentColor: updated.status === 'Rejected' ? '#dc2626' : '#059669',
+    }).catch(() => {})
 
     return NextResponse.json({ success: true, data: updated })
   } catch (err) {

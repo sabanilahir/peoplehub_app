@@ -7,6 +7,7 @@ import {
   topUpPettyCashFund,
   creditPettyCashFund,
 } from '@/lib/workflow/pettyCashLedgerHelper'
+import { notifyWorkflowEvent } from '@/lib/workflow/workflowEmailHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -140,6 +141,19 @@ export async function POST(req) {
       },
     })
 
+    notifyWorkflowEvent({
+      eventKey: 'petty_cash_requested',
+      variables: {
+        approver_name: STEP_META[0].label,
+        request_number: created.requestNumber,
+        employee_name: created.requesterName,
+        department: created.department,
+        title: created.title,
+        amount: `Rp ${Number(created.amount || 0).toLocaleString('id-ID')}`,
+        current_step: STEP_META[0].label,
+      },
+    }).catch(() => {})
+
     return NextResponse.json({ success: true, data: created }, { status: 201 })
   } catch (err) {
     console.error('[API PettyCash POST]:', err)
@@ -234,6 +248,21 @@ export async function PUT(req) {
         ...(nextStatus === 'Disbursed' ? { disbursedAt: nowIso, disbursedBy: actorName } : {}),
       },
     })
+
+    notifyWorkflowEvent({
+      eventKey: 'petty_cash_status_update',
+      variables: {
+        employee_name: updated.requesterName,
+        request_number: updated.requestNumber,
+        title: updated.title,
+        department: updated.department,
+        amount: `Rp ${Number(updated.amount || 0).toLocaleString('id-ID')}`,
+        status: updated.status,
+        actor_name: actorName,
+        note: note || '-',
+      },
+      accentColor: updated.status === 'Rejected' ? '#dc2626' : '#059669',
+    }).catch(() => {})
 
     return NextResponse.json({ success: true, data: updated })
   } catch (err) {

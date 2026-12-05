@@ -1,6 +1,7 @@
 // src/app/api/leave/requests/route.js
 import { prisma } from '@/lib/prisma'
 import { startProcess, ensureLeaveProcessDeployed } from '@/lib/flowable/client'
+import { notifyWorkflowEvent } from '@/lib/workflow/workflowEmailHelper'
 
 export const dynamic = 'force-dynamic'
 
@@ -455,6 +456,19 @@ export async function POST(req) {
         console.error('[Flowable BPMN startProcess error]:', flowErr.message)
       }
     }
+
+    notifyWorkflowEvent({
+      eventKey: 'leave_requested',
+      variables: {
+        approver_name: created.steps?.[0]?.approverName || 'Atasan / HR',
+        employee_name: created.employeeName || 'Karyawan',
+        leave_type: created.leaveTypeName || leaveType?.name || 'Cuti',
+        start_date: created.startDate,
+        end_date: created.endDate,
+        total_days: String(created.days || 1),
+        reason: created.reason || '-',
+      },
+    }).catch(() => {})
 
     return Response.json({ success: true, data: created }, { status: 201 })
   } catch (error) {
