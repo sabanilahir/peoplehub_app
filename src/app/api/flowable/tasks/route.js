@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getTasksWithIdentityLinks } from '@/lib/flowable/client'
+import { isEmployeeInUserlist } from '@/lib/workflow/userlistResolver'
 
 export const dynamic = 'force-dynamic'
 
@@ -139,17 +140,7 @@ export async function GET(request) {
           const lists = parsed.state?.userlists || []
           for (const list of lists) {
             const listSlug = (list.name || '').toLowerCase().replace(/[^a-z0-9_-]/g, '_')
-            let isMember = false
-
-            if (list.roles && (list.roles.includes(userRole) || list.roles.includes(empRole))) {
-              isMember = true
-            }
-            if (list.employeeIds && targetEmployee?.id && list.employeeIds.includes(targetEmployee.id)) {
-              isMember = true
-            }
-            if (list.positionIds && targetEmployee?.positionId && list.positionIds.includes(targetEmployee.positionId)) {
-              isMember = true
-            }
+            const isMember = isEmployeeInUserlist(list, targetEmployee, { role: userRole, employeeId: targetEmployee?.id })
 
             if (isMember) {
               userCandidateGroups.add(listSlug)

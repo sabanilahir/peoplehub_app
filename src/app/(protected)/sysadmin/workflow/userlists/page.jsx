@@ -6,6 +6,7 @@ import { useEmployeeStore }      from '@/store/employeeStore'
 import { useUserlistStore }      from '@/store/userlistStore'
 import { useRoleStore, DEFAULT_ROLES } from '@/store/roleStore'
 import { useT }                  from '@/store/languageStore'
+import { getUserlistResolvedEmployees } from '@/lib/workflow/userlistResolver'
 import {
   PageHeader, StatCard, ActionButton, FormField, Input,
 } from '@/components/ui'
@@ -70,26 +71,22 @@ export default function UserlistsPage() {
     e.nik.toLowerCase().includes(empSearch.toLowerCase())
   ).slice(0, 50)
 
-  // Helper pencocokan role karyawan dengan role yang dipilih
-  const matchesRole = (empRole, selectedRoles) => {
-    if (!empRole || !selectedRoles || selectedRoles.length === 0) return false
-    const r = String(empRole).toLowerCase().trim()
-    if (selectedRoles.includes(r)) return true
-    // Fallback kecocokan: jika memilih 'hr', otomatis mencakup hr_officer, hr_manager, dll
-    if (selectedRoles.includes('hr') && (r.startsWith('hr') || r.includes('hr_'))) return true
-    return false
+  const resolvedCount = (target = ul) => {
+    if (!target || target.type === 'sql') return null
+    return getUserlistResolvedEmployees(target, employees).length
   }
 
-  const resolvedCount = () => {
-    if (!ul) return 0
-    if (ul.type === 'role')     return employees.filter(e => matchesRole(e.role, ul.roles)).length
-    if (ul.type === 'position') return employees.filter(e => ul.positionIds.includes(+e.positionId)).length
-    if (ul.type === 'employee') return ul.employeeIds.length
-    return null
-  }
-
-  const count = resolvedCount()
+  const count = resolvedCount(ul)
   const effectiveRoles = (storeRoles && storeRoles.length > 0) ? storeRoles : DEFAULT_ROLES
+  const selectedEmployees = ul?.type === 'employee'
+    ? getUserlistResolvedEmployees(ul, employees)
+    : []
+  const positionMatchedEmployees = ul?.type === 'position'
+    ? getUserlistResolvedEmployees(ul, employees)
+    : []
+  const roleMatchedEmployees = ul?.type === 'role'
+    ? getUserlistResolvedEmployees(ul, employees)
+    : []
 
   return (
     <div>
@@ -127,7 +124,9 @@ export default function UserlistsPage() {
                 +
               </button>
             </div>
-            {userlists.map(l => (
+            {userlists.map(l => {
+              const memberCount = resolvedCount(l)
+              return (
               <div key={l.id}
                 className={`group flex items-center gap-2 px-4 py-3 cursor-pointer transition border-l-2 ${
                   selected === l.id
@@ -142,6 +141,15 @@ export default function UserlistsPage() {
                   </div>
                   <div className='text-xs text-gray-400 mt-0.5'>{TYPE_META[l.type]?.label || l.type}</div>
                 </div>
+                {memberCount !== null && (
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0 ${
+                    memberCount > 0
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-gray-100 text-gray-500'
+                  }`}>
+                    {memberCount}
+                  </span>
+                )}
                 {userlists.length > 1 && (
                   <button
                     onClick={e => { e.stopPropagation(); handleDelete(l.id) }}
@@ -150,7 +158,8 @@ export default function UserlistsPage() {
                   </button>
                 )}
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
 
@@ -225,6 +234,32 @@ export default function UserlistsPage() {
                     )
                   })}
                 </div>
+                {ul.positionIds.length > 0 && (
+                  <div className='mt-4 p-3.5 bg-gray-50 rounded-xl border border-gray-100'>
+                    <div className='flex items-center justify-between mb-2'>
+                      <p className='text-xs text-gray-600 font-bold'>Preview karyawan yang termasuk:</p>
+                      <span className='text-[11px] text-gray-500 font-medium'>
+                        {positionMatchedEmployees.length} orang cocok
+                      </span>
+                    </div>
+                    <div className='flex flex-wrap gap-1.5'>
+                      {positionMatchedEmployees.slice(0, 15).map(e => (
+                        <span key={e.id} className='inline-flex items-center gap-1 text-xs bg-white border border-gray-200 px-2.5 py-1 rounded-full text-gray-700 shadow-2xs'>
+                          <span className='font-medium'>{e.name}</span>
+                          <span className='text-[10px] text-gray-400 font-mono'>({e.nik})</span>
+                        </span>
+                      ))}
+                      {positionMatchedEmployees.length > 15 && (
+                        <span className='text-xs text-gray-400 px-1.5 py-1'>
+                          +{positionMatchedEmployees.length - 15} lainnya
+                        </span>
+                      )}
+                      {positionMatchedEmployees.length === 0 && (
+                        <p className='text-xs text-gray-400 italic py-1'>Belum ada karyawan pada jabatan yang dipilih.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -280,22 +315,22 @@ export default function UserlistsPage() {
                     <div className='flex items-center justify-between mb-2'>
                       <p className='text-xs text-gray-600 font-bold'>Preview karyawan yang termasuk:</p>
                       <span className='text-[11px] text-gray-500 font-medium'>
-                        {employees.filter(e => matchesRole(e.role, ul.roles)).length} orang cocok
+                        {roleMatchedEmployees.length} orang cocok
                       </span>
                     </div>
                     <div className='flex flex-wrap gap-1.5'>
-                      {employees.filter(e => matchesRole(e.role, ul.roles)).slice(0, 15).map(e => (
+                      {roleMatchedEmployees.slice(0, 15).map(e => (
                         <span key={e.id} className='inline-flex items-center gap-1 text-xs bg-white border border-gray-200 px-2.5 py-1 rounded-full text-gray-700 shadow-2xs'>
                           <span className='font-medium'>{e.name}</span>
                           <span className='text-[10px] text-gray-400 font-mono'>[{e.role || 'no-role'}]</span>
                         </span>
                       ))}
-                      {employees.filter(e => matchesRole(e.role, ul.roles)).length > 15 && (
+                      {roleMatchedEmployees.length > 15 && (
                         <span className='text-xs text-gray-400 px-1.5 py-1'>
-                          +{employees.filter(e => matchesRole(e.role, ul.roles)).length - 15} lainnya
+                          +{roleMatchedEmployees.length - 15} lainnya
                         </span>
                       )}
-                      {employees.filter(e => matchesRole(e.role, ul.roles)).length === 0 && (
+                      {roleMatchedEmployees.length === 0 && (
                         <p className='text-xs text-gray-400 italic py-1'>Belum ada karyawan dengan role yang dipilih.</p>
                       )}
                     </div>
@@ -306,11 +341,53 @@ export default function UserlistsPage() {
 
             {/* ── By Employee ID ── */}
             {ul.type === 'employee' && (
-              <div className='bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100'>
-                <h3 className='text-sm font-bold text-gray-700 mb-3'>
-                  <Icon name='user' size={13} className='inline align-[-2px]' /> Pilih Karyawan
-                  <span className='ml-2 text-xs font-normal text-gray-400'>{ul.employeeIds.length} dipilih</span>
-                </h3>
+              <div className='bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100 space-y-4'>
+                {/* Daftar Karyawan Terpilih (1-klik lepas) */}
+                <div className='rounded-xl border border-red-100 bg-red-50/40 p-3.5'>
+                  <div className='flex items-center justify-between mb-2.5'>
+                    <p className='text-xs font-bold text-gray-700'>
+                      Karyawan Terpilih ({selectedEmployees.length})
+                    </p>
+                    {selectedEmployees.length > 0 && (
+                      <button
+                        type='button'
+                        onClick={() => update('employeeIds', [])}
+                        className='text-[11px] font-semibold text-red-600 hover:text-red-700 hover:underline'
+                      >
+                        Kosongkan Semua
+                      </button>
+                    )}
+                  </div>
+                  {selectedEmployees.length === 0 ? (
+                    <p className='text-xs text-gray-400 italic'>Belum ada karyawan terpilih. Pilih dari daftar di bawah.</p>
+                  ) : (
+                    <div className='flex flex-wrap gap-2'>
+                      {selectedEmployees.map(e => (
+                        <span
+                          key={e.id}
+                          className='inline-flex items-center gap-2 rounded-full border border-red-200 bg-white px-3 py-1 text-xs text-gray-700 shadow-2xs'
+                        >
+                          <span className='font-semibold'>{e.name}</span>
+                          <span className='text-[10px] text-gray-400 font-mono'>{e.nik}</span>
+                          <button
+                            type='button'
+                            onClick={() => toggleArr('employeeIds', e.id)}
+                            title={`Lepas ${e.name}`}
+                            className='ml-0.5 w-4 h-4 rounded-full bg-red-100 text-red-600 hover:bg-red-200 flex items-center justify-center text-[11px] font-bold leading-none transition'
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className='text-sm font-bold text-gray-700 mb-3'>
+                    <Icon name='user' size={13} className='inline align-[-2px]' /> Pilih Karyawan
+                    <span className='ml-2 text-xs font-normal text-gray-400'>{ul.employeeIds.length} dipilih</span>
+                  </h3>
                 <input
                   value={empSearch}
                   onChange={e => setEmpSearch(e.target.value)}
@@ -345,6 +422,7 @@ export default function UserlistsPage() {
                   {filteredEmps.length === 0 && (
                     <p className='text-sm text-gray-400 text-center py-4'>Tidak ada karyawan ditemukan.</p>
                   )}
+                </div>
                 </div>
               </div>
             )}
