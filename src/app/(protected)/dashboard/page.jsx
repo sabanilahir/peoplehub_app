@@ -1106,7 +1106,7 @@ export default function DashboardPage() {
       subtitle: `${l.start} → ${l.end}`,
       badge: l.status === 'Approved' ? t('Disetujui', 'Approved') : t('Ditolak', 'Rejected'),
       badgeColor: l.status === 'Approved' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700',
-      href: '/ess/leave',
+      href: '/ess/apply-leave',
     })
   })
 

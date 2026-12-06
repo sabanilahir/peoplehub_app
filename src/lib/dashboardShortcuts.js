@@ -30,7 +30,7 @@ export const SICONS = {
 export const ALL_SHORTCUTS = {
   employee: [
     { id: 'personal',  label: 'Personal Information', icon: 'user',        href: '/ess/personal-info' },
-    { id: 'leave',     label: 'Leave Request',         icon: 'calendar',    href: '/ess/leave' },
+    { id: 'leave',     label: 'Leave Request',         icon: 'calendar',    href: '/ess/apply-leave' },
     { id: 'payslip',   label: 'Payslip',               icon: 'money',       href: '/ess/payslip' },
     { id: 'checkin',   label: 'Performance Check-In',  icon: 'chat',        href: '/ess/check-in' },
     { id: 'learning',  label: 'Learning',              icon: 'book',        href: '/ess/learning' },
@@ -42,7 +42,7 @@ export const ALL_SHORTCUTS = {
     { id: 'approval',  label: 'Leave Approval',         icon: 'checkCircle', href: '/mss/leave-approval' },
     { id: 'checkin',   label: 'Team Check-In',          icon: 'chat',        href: '/mss/check-in' },
     { id: 'personal',  label: 'Personal Information',   icon: 'user',        href: '/ess/personal-info' },
-    { id: 'leave',     label: 'My Leave',               icon: 'calendar',    href: '/ess/leave' },
+    { id: 'leave',     label: 'My Leave',               icon: 'calendar',    href: '/ess/apply-leave' },
     { id: 'goals',     label: 'Performance Goals',      icon: 'target',      href: '/ess/performance-goals' },
     { id: 'orgchart',  label: 'Organization',           icon: 'sitemap',     href: '/hr/orgchart' },
   ],
