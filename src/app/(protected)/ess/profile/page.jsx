@@ -64,13 +64,13 @@ export default function MyProfilePage() {
 
   const [tab, setTab] = useState('Employment')
 
-  const emp = employees.find(e =>
-    (currentUser?.employeeId && (e.id === currentUser.employeeId || e.id === Number(currentUser.employeeId))) ||
-    (currentUser?.id && e.id === currentUser.id) ||
-    (currentUser?.username && (e.nik === currentUser.username || e.email === currentUser.username || String(e.id) === String(currentUser.username).replace(/\D/g, ''))) ||
-    (currentUser?.email && e.email === currentUser.email) ||
-    (currentUser?.name && e.name?.toLowerCase() === currentUser.name?.toLowerCase())
-  )
+  const emp =
+    (currentUser?.employeeId != null && employees.find(e => Number(e.id) === Number(currentUser.employeeId))) ||
+    (currentUser?.id != null && employees.find(e => Number(e.id) === Number(currentUser.id))) ||
+    (currentUser?.username && employees.find(e => e.nik === currentUser.username || (currentUser.username && e.email === currentUser.username))) ||
+    (currentUser?.email && employees.find(e => e.email === currentUser.email)) ||
+    (currentUser?.name && employees.find(e => e.name?.toLowerCase() === currentUser.name?.toLowerCase())) ||
+    null
 
   if (!emp) return (
     <div className='flex items-center justify-center min-h-[60vh] text-gray-400 text-sm'>

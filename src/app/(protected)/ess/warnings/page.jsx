@@ -42,12 +42,18 @@ export default function EssWarningsPage() {
 
   const myEmployee = useMemo(() => {
     if (!currentUser) return null;
-    return (employees || []).find(
-      (e) => e.id === currentUser.employeeId || e.email === currentUser.email
-    );
+    const list = employees || [];
+    if (currentUser.employeeId != null) {
+      const byEmpId = list.find((e) => Number(e.id) === Number(currentUser.employeeId));
+      if (byEmpId) return byEmpId;
+    }
+    if (currentUser.email) {
+      return list.find((e) => e.email === currentUser.email) || null;
+    }
+    return null;
   }, [currentUser, employees]);
 
-  const employeeId = myEmployee?.id || currentUser?.employeeId;
+  const employeeId = currentUser?.employeeId || myEmployee?.id;
 
   const loadWarnings = async () => {
     if (!employeeId) {
