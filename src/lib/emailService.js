@@ -42,17 +42,17 @@ export async function getSmtpConfig() {
 
   const host = dbSmtp?.host || (process.env.SMTP_HOST && !process.env.SMTP_HOST.includes('example.com') ? process.env.SMTP_HOST : '')
   const port = Number(dbSmtp?.port || process.env.SMTP_PORT || 465)
-  const user = dbSmtp?.user || (process.env.SMTP_USER && !process.env.SMTP_USER.includes('example.com') ? process.env.SMTP_USER : '')
-  const pass = dbSmtp?.pass || (process.env.SMTP_PASS && !process.env.SMTP_PASS.includes('xxxxx') ? process.env.SMTP_PASS : '')
+  const user = (dbSmtp?.host && dbSmtp?.user) ? dbSmtp.user : (process.env.SMTP_USER && !process.env.SMTP_USER.includes('example.com') ? process.env.SMTP_USER : (dbSmtp?.user || ''))
+  const pass = (dbSmtp?.host && dbSmtp?.pass) ? dbSmtp.pass : (process.env.SMTP_PASS && !process.env.SMTP_PASS.includes('xxxxx') ? process.env.SMTP_PASS : (dbSmtp?.pass || ''))
   const fromName = dbSmtp?.fromName || 'PeopleHub HRMS'
-  const fromEmail = dbSmtp?.fromEmail || (process.env.SMTP_FROM && !process.env.SMTP_FROM.includes('example.com') ? process.env.SMTP_FROM : user)
+  const fromEmail = (dbSmtp?.host && dbSmtp?.fromEmail) ? dbSmtp.fromEmail : (process.env.SMTP_FROM && !process.env.SMTP_FROM.includes('example.com') ? process.env.SMTP_FROM : user)
   const replyTo = dbSmtp?.replyTo || ''
-  const redirectAllTo = (dbSmtp?.redirectAllTo !== undefined ? dbSmtp.redirectAllTo : (process.env.EMAIL_REDIRECT_TO || '')).trim()
+  const redirectAllTo = (dbSmtp?.redirectAllTo || process.env.EMAIL_REDIRECT_TO || '').trim()
   
   // Pengiriman hanya dianggap siap jika host, user, dan pass terisi bukan dummy
   const isReady = Boolean(host && user && pass && !host.includes('example.com'))
-  // Default NONAKTIF jika tidak disetujui / diaktifkan eksplisit oleh admin
-  const active = Boolean(dbSmtp?.active === true && isReady)
+  // Jika dbSmtp belum diisi (host kosong), fallback ke SMTP_ACTIVE env var
+  const active = dbSmtp?.host ? Boolean(dbSmtp?.active === true && isReady) : Boolean((dbSmtp?.active === true || process.env.SMTP_ACTIVE === 'true') && isReady)
 
   return {
     host,
