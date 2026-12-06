@@ -97,8 +97,14 @@ export async function POST(req) {
     }
 
     const year = new Date().getFullYear()
-    const count = await prisma.pettyCashRequest.count()
-    const requestNumber = `PC-${year}-${String(count + 1).padStart(4, '0')}`
+    const prefix = `PC-${year}-`
+    const lastRow = await prisma.pettyCashRequest.findFirst({
+      where: { requestNumber: { startsWith: prefix } },
+      orderBy: { requestNumber: 'desc' },
+      select: { requestNumber: true },
+    })
+    const nextSeq = lastRow ? (Number(lastRow.requestNumber.slice(prefix.length)) || 0) + 1 : 1
+    const requestNumber = `${prefix}${String(nextSeq).padStart(4, '0')}`
     const steps = buildInitialSteps()
 
     const bpm = await startBpmProcess({

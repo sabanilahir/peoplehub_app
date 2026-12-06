@@ -293,7 +293,8 @@ async function appendEmailLog(logEntry) {
 export async function sendTestEmail({ to, smtpConfig }) {
   if (!to) throw new Error('Alamat email penerima wajib diisi.')
 
-  const config = smtpConfig || (await getSmtpConfig())
+  const hasCompleteCustomSmtp = Boolean(smtpConfig?.host && smtpConfig?.user && smtpConfig?.pass)
+  const config = hasCompleteCustomSmtp ? smtpConfig : (await getSmtpConfig())
   const branding = await getEmailBranding()
   const brandName = (!config.fromName || config.fromName === 'PeopleHub HRMS') ? branding.companyName : config.fromName
   const transporter = createTransporter(config)
