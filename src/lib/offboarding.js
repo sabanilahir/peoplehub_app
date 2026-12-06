@@ -236,23 +236,7 @@ export function offboardingActionItems({ currentUser, employees = [], pas = [], 
     })
   }
 
-  // 3) HR — approved resignation whose department notifications (GA/IT/REM/FIN)
-  //    have not all been sent yet.
-  if (isHR) {
-    approvedResignEmployees(employees, pas).forEach(e => {
-      const sentCount = OF_NOTIFY_DEPTS.filter(d => (notifySends || {})[`${e.id}:${d}`]?.status === 'Sent').length
-      if (sentCount >= OF_NOTIFY_DEPTS.length) return
-      const pa  = getTerminatePA(pas, e.id, ['Approved', 'Applied'])
-      items.push({
-        id: `of-notify-${e.id}`, kind: 'hr-notify', icon: '📨',
-        employeeId: e.id, at: pa?.approvedAt || pa?.createdAt, href: OFFBOARDING_ROUTES.notify,
-        id_text: `Notifikasi departemen offboarding ${e.name} belum lengkap (${sentCount}/${OF_NOTIFY_DEPTS.length}).`,
-        en_text: `Department notifications for ${e.name}'s offboarding are incomplete (${sentCount}/${OF_NOTIFY_DEPTS.length}).`,
-        id_sub: `GA · IT · Remuneration · Finance`,
-        en_sub: `GA · IT · Remuneration · Finance`,
-      })
-    })
-  }
+  // 3) HR — department notifications (GA/IT/REM/FIN) are optional and no longer queued as mandatory tasks.
 
   // 4) Submitter (manager/HR) — FYI when a resignation they filed is decided.
   terminatePAs

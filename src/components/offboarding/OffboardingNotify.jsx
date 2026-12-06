@@ -155,9 +155,14 @@ export default function OffboardingNotify() {
 
         {/* Selection card */}
         <div className='mt-7 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden'>
-          <div className='px-6 py-4 border-b border-gray-50 flex items-center gap-2'>
-            <span className='text-red-600'><IcUser /></span>
-            <p className='font-bold text-gray-900'>{t('Siapa yang akan berpamitan?', 'Who is moving on?')}</p>
+          <div className='px-6 py-4 border-b border-gray-50 flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex items-center gap-2'>
+              <span className='text-red-600'><IcUser /></span>
+              <p className='font-bold text-gray-900'>{t('Siapa yang akan berpamitan?', 'Who is moving on?')}</p>
+            </div>
+            <span className='text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600'>
+              {t('Opsional — tidak wajib dikirim', 'Optional — not required')}
+            </span>
           </div>
 
           {eligible.length === 0 ? (

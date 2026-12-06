@@ -323,8 +323,8 @@ function CaseView({ t, c, currentUser, flash }) {
       detail: pa?.status === 'Rejected' ? t('Ditolak', 'Rejected') : t('Disetujui HR', 'Approved by HR') },
     { key: 'clearance', title: t('Clearance Checklist', 'Clearance Checklist'), Icon: IcCheck, state: done ? 'done' : 'active',
       detail: `${clr.complete}/${clr.total} ${t('selesai', 'done')} (${clr.pct}%)${clr.overdue ? ` · ${clr.overdue} overdue` : ''}` },
-    { key: 'notify', title: t('Notifikasi Departemen', 'Department Notifications'), Icon: IcBell, state: notifySent >= 4 ? 'done' : notifySent > 0 ? 'active' : 'pending',
-      detail: `${notifySent}/4 ${t('departemen dinotifikasi', 'departments notified')}` },
+    { key: 'notify', title: t('Notifikasi Departemen (Opsional)', 'Department Notifications (Optional)'), Icon: IcBell, state: notifySent > 0 ? 'done' : 'pending',
+      detail: `${notifySent}/4 ${t('departemen dinotifikasi (opsional)', 'departments notified (optional)')}` },
     { key: 'assets', title: t('Pengembalian Aset', 'Asset Return'), Icon: IcBox, state: assetsLoading ? 'active' : inUseAssets.length === 0 ? 'done' : 'active',
       detail: assetsLoading
         ? t('Memeriksa aset perusahaan...', 'Checking company assets...')
