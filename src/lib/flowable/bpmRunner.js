@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { deployProcess, startProcess, getTasks, completeTask } from '@/lib/flowable/client'
+import { deployProcess, startProcess, getTasks, completeTask, deleteProcessInstance } from '@/lib/flowable/client'
 
 /**
  * Memulai instance BPM Engine (mencoba Flowable REST Engine bila aktif +
@@ -125,6 +125,12 @@ export async function advanceBpmTask({
   }
 
   if (!approved) {
+    if (flowableProcessInstanceId) {
+      try {
+        await deleteProcessInstance(flowableProcessInstanceId, note || 'Workflow rejected')
+      } catch {}
+    }
+
     await prisma.processInstance.update({
       where: { id: Number(processInstanceId) },
       data: {
@@ -159,11 +165,21 @@ export async function advanceBpmTask({
         variables,
       },
     })
+
     await prisma.processInstance.update({
       where: { id: Number(processInstanceId) },
       data: { currentStep: nextTaskName },
     })
     return { status: 'active', currentStep: nextTaskName }
+  }
+
+  if (flowableProcessInstanceId) {
+    try {
+      const rem = await getTasks({ processInstanceId: flowableProcessInstanceId })
+      if (Array.isArray(rem?.data?.data) && rem.data.data.length > 0) {
+        await deleteProcessInstance(flowableProcessInstanceId, finalStepLabel || 'Workflow completed')
+      }
+    } catch {}
   }
 
   await prisma.processInstance.update({

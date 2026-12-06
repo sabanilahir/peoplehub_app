@@ -15,6 +15,7 @@ import {
   startProcess,
   getTasks,
   completeTask,
+  deleteProcessInstance,
 } from '@/lib/flowable/client'
 
 export const dynamic = 'force-dynamic'
@@ -465,6 +466,22 @@ export async function PUT(req) {
     })
 
     if (updateData.status === 'Approved' || updateData.status === 'Rejected') {
+      const flowProcId = existing.customData?.flowableProcessInstanceId
+      if (flowProcId) {
+        try {
+          const tasksRes = await getTasks({ processInstanceId: flowProcId })
+          const activeTask = tasksRes?.data?.data?.[0]
+          if (activeTask?.id) {
+            await completeTask(activeTask.id, [
+              { name: 'approved', value: updateData.status === 'Approved', type: 'boolean' },
+            ])
+          }
+          const rem = await getTasks({ processInstanceId: flowProcId })
+          if (Array.isArray(rem?.data?.data) && rem.data.data.length > 0) {
+            await deleteProcessInstance(flowProcId, `Overtime ${updateData.status}`)
+          }
+        } catch {}
+      }
       notifyWorkflowEvent({
         eventKey: 'overtime_status_update',
         variables: {

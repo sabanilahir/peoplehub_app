@@ -987,10 +987,65 @@ export default function DashboardPage() {
   }
   */
 
-  // Live Approval Cuti (Flowable BPMN)
+  // Live Approval Workflow (Flowable BPMN)
   flowableTasks.forEach(ft => {
     const vars = {}
     ;(ft.variables || []).forEach(v => { vars[v.name] = v.value })
+    const defId = String(ft.processDefinitionId || '').toLowerCase()
+
+    if (defId.includes('overtime')) {
+      const empName = vars.employeeName || 'Karyawan'
+      tasks.push({
+        id: `flowable-${ft.id}`,
+        icon: '⚡',
+        title: t(`Persetujuan Lembur: ${empName}`, `Overtime Approval: ${empName}`),
+        subtitle: [vars.date, vars.totalHours ? `${vars.totalHours} jam` : '', ft.name].filter(Boolean).join(' · '),
+        badge: t('Review', 'Review'),
+        badgeColor: 'bg-purple-100 text-purple-800',
+        href: '/mss/approve-overtime',
+      })
+      return
+    }
+
+    if (defId.includes('petty-cash')) {
+      tasks.push({
+        id: `flowable-${ft.id}`,
+        icon: '💰',
+        title: `Petty Cash: ${vars.requestNumber || ft.name || 'Pengajuan'}`,
+        subtitle: [vars.department, vars.requesterName, ft.name].filter(Boolean).join(' · '),
+        badge: t('Review', 'Review'),
+        badgeColor: 'bg-amber-100 text-amber-800',
+        href: '/workflow/petty-cash',
+      })
+      return
+    }
+
+    if (defId.includes('reimbursement')) {
+      tasks.push({
+        id: `flowable-${ft.id}`,
+        icon: '🧾',
+        title: `Reimbursement: ${vars.requestNumber || ft.name || 'Klaim'}`,
+        subtitle: [vars.category, vars.requesterName, ft.name].filter(Boolean).join(' · '),
+        badge: t('Review', 'Review'),
+        badgeColor: 'bg-violet-100 text-violet-800',
+        href: '/workflow/reimbursement',
+      })
+      return
+    }
+
+    if (defId.includes('manpower')) {
+      tasks.push({
+        id: `flowable-${ft.id}`,
+        icon: '👥',
+        title: `Manpower Request: ${vars.requestNumber || ''} ${vars.positionTitle ? `(${vars.positionTitle})` : ''}`.trim(),
+        subtitle: [vars.division || vars.department, vars.requesterName, ft.name].filter(Boolean).join(' · '),
+        badge: t('Review', 'Review'),
+        badgeColor: 'bg-indigo-100 text-indigo-800',
+        href: '/workflow/manpower',
+      })
+      return
+    }
+
     const empName = vars.employeeName || vars.initiatorName || ft.description || 'Karyawan'
     const leaveType = vars.leaveType || 'Cuti'
     const duration = vars.durationDays ? `${vars.durationDays} hari` : ''

@@ -184,7 +184,11 @@ export async function GET(req) {
 
         const flowRes = await getTasksWithIdentityLinks({ size: 100, includeProcessVariables: true })
         if (flowRes.success && Array.isArray(flowRes.data?.data)) {
-          const rawFlowTasks = flowRes.data.data
+          // Abaikan task Flowable non-cuti karena sudah diambil langsung dari tabel PostgreSQL (Overtime/PettyCash/Reimbursement/Manpower)
+          const rawFlowTasks = flowRes.data.data.filter((ft) => {
+            const defId = String(ft.processDefinitionId || '').toLowerCase()
+            return !defId.includes('overtime') && !defId.includes('petty-cash') && !defId.includes('reimbursement') && !defId.includes('manpower')
+          })
 
           // Filter tugas yang relevan untuk user yang login
           const matchedFlowTasks = isHrOrAdmin
