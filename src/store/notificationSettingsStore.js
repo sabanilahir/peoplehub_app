@@ -425,6 +425,28 @@ export const DEFAULT_TEMPLATES = {
       { key: 'appliedDate', label: 'Tanggal Melamar', sample: '2026-11-15' },
     ],
   },
+
+  odoo_employee_welcome: {
+    key: 'odoo_employee_welcome',
+    category: 'onboarding',
+    title: 'Kredensial Akun Karyawan Baru (Sync Odoo)',
+    description: 'Terkirim otomatis saat karyawan baru ditarik dari Odoo dan dibuatkan akun PeopleHub.',
+    active: true,
+    accentColor: '#059669',
+    subject: 'Akun PeopleHub Anda Telah Aktif — {{company_name}}',
+    body: `Halo {{employee_name}},\n\nSelamat bergabung di **{{company_name}}**! Akun portal HCM PeopleHub Anda untuk posisi **{{position}}** ({{department}}) telah dibuat.\n\nBerikut detail login Anda:\n- **Link Login:** {{login_url}}\n- **Username:** {{username}}\n- **Password Default:** {{default_password}}\n\nDemi keamanan, segera ubah password default Anda setelah berhasil masuk melalui menu **Preferences**.\n\nSalam,\nTim HR {{company_name}}`,
+    ctaText: 'Login ke PeopleHub',
+    ctaUrl: '{{login_url}}',
+    variables: [
+      { key: 'employee_name', label: 'Nama Karyawan', sample: 'Budi Santoso' },
+      { key: 'company_name', label: 'Nama Perusahaan', sample: 'San PeopleHub' },
+      { key: 'department', label: 'Departemen', sample: 'Operations' },
+      { key: 'position', label: 'Jabatan', sample: 'Staff' },
+      { key: 'username', label: 'Username Login', sample: 'budi.santoso' },
+      { key: 'default_password', label: 'Password Default', sample: 'pass123' },
+      { key: 'login_url', label: 'Link Login', sample: 'https://san-peoplehub.my.id/login?username=budi.santoso' },
+    ],
+  },
 }
 
 // Kompatibilitas dengan kode lama

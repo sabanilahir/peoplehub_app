@@ -219,19 +219,22 @@ export async function calculateAttendancePenalty({ clockInTime, date, dayName, l
       }
     }
 
-    // Fallback jika melebihi batas tier tertinggi
+    // Fallback jika melebihi batas tier tertinggi (jangan kenakan ke keterlambatan di bawah tier minimum)
     if (penaltyAmount === 0 && !isHalfDayCut && penalties.length > 0) {
       const lastTier = penalties[penalties.length - 1]
-      deductionType = lastTier.deductionType || 'fixed'
-      penaltyLabel = lastTier.label || ''
-      if (deductionType === 'half_day_salary') {
-        isHalfDayCut = true
-        salaryFraction = Number(lastTier.salaryFraction) || 0.5
-        if (basicSalary && Number(basicSalary) > 0) {
-          penaltyAmount = Math.round((Number(basicSalary) / 25) * salaryFraction)
+      const minFirstTier = Math.min(...penalties.map((t) => Number(t.min) || 0))
+      if (lateMinutes >= minFirstTier && lateMinutes > (Number(lastTier.max) || 0)) {
+        deductionType = lastTier.deductionType || 'fixed'
+        penaltyLabel = lastTier.label || ''
+        if (deductionType === 'half_day_salary') {
+          isHalfDayCut = true
+          salaryFraction = Number(lastTier.salaryFraction) || 0.5
+          if (basicSalary && Number(basicSalary) > 0) {
+            penaltyAmount = Math.round((Number(basicSalary) / 25) * salaryFraction)
+          }
+        } else {
+          penaltyAmount = Number(lastTier.amount) || 0
         }
-      } else {
-        penaltyAmount = Number(lastTier.amount) || 0
       }
     }
 

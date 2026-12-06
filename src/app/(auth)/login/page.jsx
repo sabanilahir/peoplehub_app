@@ -28,6 +28,13 @@ export default function LoginPage() {
 
   useEffect(() => {
     setMounted(true)
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const qUser = params.get('username')
+      if (qUser) {
+        setUsername(qUser.trim())
+      }
+    }
   }, [])
 
   const handleLogin = async (e) => {

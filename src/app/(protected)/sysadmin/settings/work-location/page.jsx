@@ -1415,7 +1415,14 @@ function WorkLocationSettingsContent() {
                           </span>
                           {getLocationAliasBadge(cfg.locationCode)}
                         </div>
-                        <p className='text-xs text-gray-500 mt-0.5 font-medium'>{cfg.workDays}</p>
+                        <p className='text-xs text-gray-500 mt-0.5 font-medium'>
+                          {cfg.workDays}
+                          {cfg.locationCode === 'gudang' && (
+                            <span className='ml-2 inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200'>
+                              Fingerprint (Fingerspot)
+                            </span>
+                          )}
+                        </p>
                       </div>
                     </div>
 

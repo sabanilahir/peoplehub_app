@@ -30,6 +30,7 @@ export default function OdooApiPage() {
   
   const [testing, setTesting] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true)
   const [testResult, setTestResult] = useState(null)
   const [syncResult, setSyncResult] = useState(null)
 
@@ -120,7 +121,7 @@ export default function OdooApiPage() {
   
   const handleSyncEmployees = async () => {
     setSyncing(true)
-    const r = await store.syncEmployees()
+    const r = await store.syncEmployees({ sendEmail: sendWelcomeEmail })
     setSyncResult(r)
     if (r.success) {
       await reloadEmployees()
@@ -342,7 +343,7 @@ export default function OdooApiPage() {
               <Input value={store.odooEmployeeModel} onChange={e => store.setOdooEmployeeModel(e.target.value)} placeholder="hr.employee" />
             </FormField>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-6">
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={store.syncEnabled} onChange={e => store.setSyncEnabled(e.target.checked)} />
               <span className="text-sm font-medium text-gray-700">Aktifkan Sync Otomatis</span>
@@ -357,7 +358,14 @@ export default function OdooApiPage() {
               <option value={30}>30 menit</option>
               <option value={60}>1 jam</option>
             </select>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={sendWelcomeEmail} onChange={e => setSendWelcomeEmail(e.target.checked)} />
+              <span className="text-sm font-medium text-gray-700">Kirim email kredensial ke karyawan baru</span>
+            </label>
           </div>
+          <p className="text-xs text-gray-500">
+            Endpoint Cron Terjadwal: <code className="bg-gray-100 px-1.5 py-0.5 rounded font-mono text-gray-700">/api/cron/odoo-sync?secret=san_odoo_cron_key_2026</code>
+          </p>
 
           {testResult && (
             <div className={`p-3 rounded-lg text-sm ${testResult.success ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>

@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { prisma } from "@/lib/prisma"
 import { resolveUserRole } from "@/lib/roleResolver"
+import { sendOdooWelcomeEmail } from "@/lib/odooWelcomeEmail"
 
 // GET: Fetch employees dari Odoo dan sync ke PostgreSQL dengan FK relations
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url)
+    const sendEmail = searchParams.get("sendEmail") !== "false"
     let odooUrl = searchParams.get("odooUrl")
     let odooDb = searchParams.get("odooDb")
     let odooUser = searchParams.get("odooUser")
@@ -320,6 +322,8 @@ export async function GET(request) {
 
     // -- Step 4: Sync Employees with FK relations --------------------------------
     let created = 0, updated = 0, usersCreated = 0
+    let emailsSent = 0, emailsSkipped = 0, emailsFailed = 0
+    const createdUsers = []
 
     for (const emp of odooEmployees) {
       // Resolve FKs
@@ -434,8 +438,24 @@ export async function GET(request) {
         const hasUser = await prisma.user.findFirst({ where: { employeeId: existing.id } })
         if (!hasUser) {
           const nik = existing.nik || `ODOO-${emp.id}`
-          const userCreated = await tryCreateUser(existing.id, nik, emp.name, emp.work_email, emp.id, resolvedRole, deptName, empData.position)
-          if (userCreated) usersCreated++
+          const userResult = await tryCreateUser(existing.id, nik, emp.name, emp.work_email, emp.id, resolvedRole, deptName, empData.position)
+          if (userResult.created) {
+            usersCreated++
+            createdUsers.push({ username: userResult.username, email: userResult.email })
+            if (sendEmail) {
+              const mailRes = await sendOdooWelcomeEmail({
+                employeeName: userResult.name,
+                email: userResult.email,
+                username: userResult.username,
+                defaultPassword: userResult.defaultPassword,
+                department: userResult.dept,
+                position: userResult.position,
+              })
+              if (mailRes.status === 'sent') emailsSent++
+              else if (mailRes.status === 'failed') emailsFailed++
+              else emailsSkipped++
+            }
+          }
         } else {
           // Update role, dept, position if user already exists
           await prisma.user.update({
@@ -463,8 +483,24 @@ export async function GET(request) {
         })
         created++
 
-        const userCreated = await tryCreateUser(newId, nik, emp.name, emp.work_email, emp.id, resolvedRole, deptName, empData.position)
-        if (userCreated) usersCreated++
+        const userResult = await tryCreateUser(newId, nik, emp.name, emp.work_email, emp.id, resolvedRole, deptName, empData.position)
+        if (userResult.created) {
+          usersCreated++
+          createdUsers.push({ username: userResult.username, email: userResult.email })
+          if (sendEmail) {
+            const mailRes = await sendOdooWelcomeEmail({
+              employeeName: userResult.name,
+              email: userResult.email,
+              username: userResult.username,
+              defaultPassword: userResult.defaultPassword,
+              department: userResult.dept,
+              position: userResult.position,
+            })
+            if (mailRes.status === 'sent') emailsSent++
+            else if (mailRes.status === 'failed') emailsFailed++
+            else emailsSkipped++
+          }
+        }
       }
     }
 
@@ -603,8 +639,8 @@ export async function GET(request) {
 
     return NextResponse.json({ 
       success: true, 
-      message: `Employees: ${created} created, ${updated} updated. Users: ${usersCreated} created.`,
-      data: { created, updated, usersCreated, total: odooEmployees.length, departments: Object.keys(deptMap).length, jobs: Object.keys(jobMap).length }
+      message: `Employees: ${created} created, ${updated} updated. Users: ${usersCreated} created. Email: ${emailsSent} sent, ${emailsSkipped} skipped, ${emailsFailed} failed.`,
+      data: { created, updated, usersCreated, emailsSent, emailsSkipped, emailsFailed, createdUsers, total: odooEmployees.length, departments: Object.keys(deptMap).length, jobs: Object.keys(jobMap).length }
     })
 
   } catch (error) {
@@ -636,7 +672,7 @@ async function tryCreateUser(employeeId, nik, name, email, odooId, role = 'emplo
         ]
       }
     })
-    if (existingUser) return false
+    if (existingUser) return { created: false }
     
     const maxUserId = await prisma.user.aggregate({ _max: { id: true } })
     const newUserId = (maxUserId._max?.id || 200000) + 1
@@ -649,11 +685,12 @@ async function tryCreateUser(employeeId, nik, name, email, odooId, role = 'emplo
       candidateUsername = `${baseUsername}${count}`
     }
     
+    const defaultPassword = "pass123"
     await prisma.user.create({
       data: {
         id: newUserId,
         username: candidateUsername,
-        password: "pass123",
+        password: defaultPassword,
         name: name || "",
         role: role,
         dept: dept,
@@ -664,9 +701,17 @@ async function tryCreateUser(employeeId, nik, name, email, odooId, role = 'emplo
         imported_from: "odoo",
       }
     })
-    return true
+    return {
+      created: true,
+      username: candidateUsername,
+      defaultPassword,
+      email: email || "",
+      name: name || "",
+      dept,
+      position,
+    }
   } catch (userErr) {
     console.error(`[Odoo Sync] Failed to create user for ${name}:`, userErr.message)
-    return false
+    return { created: false }
   }
 }

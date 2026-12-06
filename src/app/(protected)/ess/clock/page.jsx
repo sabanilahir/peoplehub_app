@@ -73,6 +73,14 @@ export default function ClockInOutPage() {
   const sched = uid ? shiftFor(uid, date, { assignments, schedules, patterns, shifts }) : null
   const today = records.find((r) => r.userId === uid && r.date === date) || null
 
+  const locStr = `${currentUser?.workLocationCode || ''} ${currentUser?.location || ''} ${currentUser?.dept || ''}`.toLowerCase()
+  const isWarehouseUser =
+    currentUser?.workLocationCode === 'gudang' ||
+    locStr.includes('gudang') ||
+    locStr.includes('warehouse') ||
+    locStr.includes('fullfilment') ||
+    locStr.includes('supplychain')
+
   const hasIn = today?.checkIn && today.checkIn !== '-'
   const hasOut = today?.checkOut && today.checkOut !== '-'
 
@@ -417,6 +425,19 @@ export default function ClockInOutPage() {
           )}
         </div>
 
+        {/* ─── INFO FINGERPRINT KHUSUS GUDANG / WAREHOUSE ─── */}
+        {isWarehouseUser && (
+          <div className='mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900 flex items-start gap-3'>
+            <ShieldAlert className='w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5' />
+            <div>
+              <p className='font-bold'>Metode Kehadiran Gudang / Warehouse: Fingerprint (Fingerspot)</p>
+              <p className='text-xs text-indigo-700 mt-0.5'>
+                Karyawan Gudang / Warehouse wajib melakukan presensi masuk dan pulang menggunakan mesin Fingerprint di lokasi gudang. Absensi online melalui halaman ini dinonaktifkan.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* ─── KARTU STATUS GEOFENCING & GPS ─── */}
         <div className='mt-4 rounded-2xl border p-4 transition-all bg-gray-50/70 border-gray-200'>
           <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3'>
@@ -536,7 +557,7 @@ export default function ClockInOutPage() {
 
             <button
               onClick={handleClockInClick}
-              disabled={!!hasIn || !uid || gpsStatus === 'locating'}
+              disabled={isWarehouseUser || !!hasIn || !uid || gpsStatus === 'locating'}
               className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed ${
                 hasIn
                   ? 'bg-gray-400'
@@ -564,7 +585,7 @@ export default function ClockInOutPage() {
 
             <button
               onClick={handleClockOutClick}
-              disabled={!hasIn || !!hasOut || gpsStatus === 'locating'}
+              disabled={isWarehouseUser || !hasIn || !!hasOut || gpsStatus === 'locating'}
               className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition shadow-xs disabled:opacity-50 disabled:cursor-not-allowed ${
                 hasOut || !hasIn
                   ? 'border border-gray-200 bg-gray-100 text-gray-400'

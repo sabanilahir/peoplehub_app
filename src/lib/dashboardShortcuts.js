@@ -30,20 +30,15 @@ export const SICONS = {
 export const ALL_SHORTCUTS = {
   employee: [
     { id: 'personal',  label: 'Personal Information', icon: 'user',        href: '/ess/personal-info' },
-    { id: 'leave',     label: 'Leave Request',         icon: 'calendar',    href: '/ess/apply-leave' },
+    { id: 'leave',     label: 'Leave Request',         icon: 'calendar',    href: '/ess/leave' },
     { id: 'payslip',   label: 'Payslip',               icon: 'money',       href: '/ess/payslip' },
-    { id: 'checkin',   label: 'Performance Check-In',  icon: 'chat',        href: '/ess/check-in' },
-    { id: 'learning',  label: 'Learning',              icon: 'book',        href: '/ess/learning' },
-    { id: 'goals',     label: 'Performance Goals',     icon: 'target',      href: '/ess/performance-goals' },
     { id: 'timecard',  label: 'Attendance',            icon: 'clock',       href: '/ess/attendance' },
     { id: 'orgchart',  label: 'Organization',          icon: 'sitemap',     href: '/hr/orgchart' },
   ],
   manager: [
     { id: 'approval',  label: 'Leave Approval',         icon: 'checkCircle', href: '/mss/leave-approval' },
-    { id: 'checkin',   label: 'Team Check-In',          icon: 'chat',        href: '/mss/check-in' },
     { id: 'personal',  label: 'Personal Information',   icon: 'user',        href: '/ess/personal-info' },
-    { id: 'leave',     label: 'My Leave',               icon: 'calendar',    href: '/ess/apply-leave' },
-    { id: 'goals',     label: 'Performance Goals',      icon: 'target',      href: '/ess/performance-goals' },
+    { id: 'leave',     label: 'My Leave',               icon: 'calendar',    href: '/ess/leave' },
     { id: 'orgchart',  label: 'Organization',           icon: 'sitemap',     href: '/hr/orgchart' },
   ],
   hr: [
@@ -53,7 +48,6 @@ export const ALL_SHORTCUTS = {
     { id: 'onboarding',label: 'Onboarding',            icon: 'userPlus',    href: '/hr/onboarding' },
     { id: 'payroll',   label: 'Payroll',               icon: 'money',       href: '/hr/payroll' },
     { id: 'orgchart',  label: 'Organization',          icon: 'sitemap',     href: '/hr/orgchart' },
-    { id: 'learning',  label: 'Learning',              icon: 'book',        href: '/hr/learning' },
     { id: 'position',  label: 'Position',              icon: 'bookmark',    href: '/hr/position' },
   ],
   superadmin: [

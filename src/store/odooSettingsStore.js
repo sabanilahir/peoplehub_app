@@ -66,7 +66,7 @@ export const useOdooSettingsStore = create(
       },
 
       // Sync employees from Odoo
-      syncEmployees: async () => {
+      syncEmployees: async ({ sendEmail = true } = {}) => {
         const { odooUrl, odooDb, odooUser, odooApiKey } = get()
         if (!odooUrl || !odooDb || !odooUser || !odooApiKey) {
           return { success: false, message: 'Konfigurasi belum lengkap', employees: [] }
@@ -74,7 +74,7 @@ export const useOdooSettingsStore = create(
 
         try {
           // Call API untuk sync dari Odoo
-          const apiUrl = `/api/odoo/employees?odooUrl=${encodeURIComponent(odooUrl)}&odooDb=${encodeURIComponent(odooDb)}&odooUser=${encodeURIComponent(odooUser)}&odooApiKey=${encodeURIComponent(odooApiKey)}`
+          const apiUrl = `/api/odoo/employees?odooUrl=${encodeURIComponent(odooUrl)}&odooDb=${encodeURIComponent(odooDb)}&odooUser=${encodeURIComponent(odooUser)}&odooApiKey=${encodeURIComponent(odooApiKey)}&sendEmail=${sendEmail ? 'true' : 'false'}`
           
           const response = await fetch(apiUrl)
           const result = await response.json()
