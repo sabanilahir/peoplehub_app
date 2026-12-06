@@ -443,7 +443,7 @@ const DEFAULT_SMTP = {
   fromName: 'PeopleHub HRMS',
   fromEmail: '',
   replyTo: '',
-  redirectAllTo: 'rihalbani10@gmail.com',
+  redirectAllTo: '',
   active: false, // Default NONAKTIF (Mode Siaga - email pengirim belum diset)
 }
 

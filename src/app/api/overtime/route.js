@@ -293,6 +293,8 @@ export async function POST(req) {
 
     notifyWorkflowEvent({
       eventKey: 'overtime_requested',
+      recipientType: 'approver',
+      requesterEmployeeId: created.empId,
       variables: {
         approver_name: created.customData?.approverName || 'Atasan Langsung',
         employee_name: created.employee?.name || 'Karyawan',
@@ -484,6 +486,8 @@ export async function PUT(req) {
       }
       notifyWorkflowEvent({
         eventKey: 'overtime_status_update',
+        recipientType: 'requester',
+        requesterEmployeeId: updated.empId,
         variables: {
           employee_name: updated.employee?.name || 'Karyawan',
           overtime_date: updated.date,

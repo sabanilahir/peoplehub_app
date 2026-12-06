@@ -459,6 +459,9 @@ export async function POST(req) {
 
     notifyWorkflowEvent({
       eventKey: 'leave_requested',
+      recipientType: 'approver',
+      requesterUserId: created.userId,
+      approverEmployeeId: created.steps?.[0]?.approverId || null,
       variables: {
         approver_name: created.steps?.[0]?.approverName || 'Atasan / HR',
         employee_name: created.user?.name || 'Karyawan',

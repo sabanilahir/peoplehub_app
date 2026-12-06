@@ -374,6 +374,8 @@ export async function POST(req, { params }) {
         })
         notifyWorkflowEvent({
           eventKey: 'leave_status_update',
+          recipientType: 'requester',
+          requesterUserId: updated.userId,
           variables: {
             employee_name: updated.employeeName || 'Karyawan',
             leave_type: updated.leaveTypeName || 'Cuti',
@@ -433,6 +435,8 @@ export async function POST(req, { params }) {
         })
         notifyWorkflowEvent({
           eventKey: 'leave_status_update',
+          recipientType: 'requester',
+          requesterUserId: updated.userId,
           variables: {
             employee_name: updated.employeeName || 'Karyawan',
             leave_type: updated.leaveTypeName || 'Cuti',
@@ -475,6 +479,8 @@ export async function POST(req, { params }) {
       })
       notifyWorkflowEvent({
         eventKey: 'overtime_status_update',
+        recipientType: 'requester',
+        requesterEmployeeId: updated.empId,
         variables: {
           employee_name: updated.employee?.name || 'Karyawan',
           overtime_date: updated.date,
@@ -589,6 +595,8 @@ export async function POST(req, { params }) {
       }
       notifyWorkflowEvent({
         eventKey: evKeyMap[type],
+        recipientType: 'requester',
+        requesterUserId: updated.requesterId,
         variables: {
           employee_name: updated.requesterName || 'Pemohon',
           request_number: updated.requestNumber,

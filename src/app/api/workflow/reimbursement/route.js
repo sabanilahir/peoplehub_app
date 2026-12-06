@@ -132,6 +132,9 @@ export async function POST(req) {
 
     notifyWorkflowEvent({
       eventKey: 'reimbursement_requested',
+      recipientType: 'approver',
+      requesterUserId: created.requesterId,
+      fallbackRoles: ['manager', 'finance', 'superadmin'],
       variables: {
         approver_name: STEP_META[0].label,
         request_number: created.requestNumber,
@@ -238,6 +241,8 @@ export async function PUT(req) {
 
     notifyWorkflowEvent({
       eventKey: 'reimbursement_status_update',
+      recipientType: 'requester',
+      requesterUserId: updated.requesterId,
       variables: {
         employee_name: updated.requesterName,
         request_number: updated.requestNumber,

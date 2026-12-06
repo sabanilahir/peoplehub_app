@@ -143,6 +143,8 @@ export async function PUT(req, { params }) {
       await syncAppStateLeave(id, 'Rejected', steps)
       notifyWorkflowEvent({
         eventKey: 'leave_status_update',
+        recipientType: 'requester',
+        requesterUserId: updated.userId,
         variables: {
           employee_name: updated.employeeName || 'Karyawan',
           leave_type: updated.leaveTypeName || 'Cuti',
@@ -187,6 +189,9 @@ export async function PUT(req, { params }) {
           await syncAppStateLeave(id, 'Pending', steps)
           notifyWorkflowEvent({
             eventKey: 'leave_requested',
+            recipientType: 'approver',
+            requesterUserId: updated.userId,
+            approverEmployeeId: steps[pendingIdx + 1]?.approverId || null,
             variables: {
               approver_name: steps[pendingIdx + 1]?.approverName || 'Approver Berikutnya',
               employee_name: updated.employeeName || 'Karyawan',
@@ -212,6 +217,8 @@ export async function PUT(req, { params }) {
       await syncAppStateLeave(id, 'Approved', steps)
       notifyWorkflowEvent({
         eventKey: 'leave_status_update',
+        recipientType: 'requester',
+        requesterUserId: updated.userId,
         variables: {
           employee_name: updated.employeeName || 'Karyawan',
           leave_type: updated.leaveTypeName || 'Cuti',
