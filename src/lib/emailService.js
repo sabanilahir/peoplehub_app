@@ -2,16 +2,23 @@ import nodemailer from 'nodemailer'
 import { prisma } from './prisma.js'
 
 export async function getEmailBranding() {
-  let companyName = 'San PeopleHub'
+  let companyName = 'SAN HCM'
   try {
     const rows = await prisma.branding.findMany()
     const map = {}
     rows.forEach((r) => {
       if (r.key) map[r.key] = r.value
     })
-    const rawName = (map.companyName || '').trim()
+    let rawName = ''
+    if (map.default) {
+      try {
+        const parsed = JSON.parse(map.default)
+        if (parsed?.companyName) rawName = String(parsed.companyName).trim()
+      } catch {}
+    }
+    if (!rawName) rawName = (map.companyName || '').trim()
     if (rawName) {
-      companyName = rawName === 'Rans PeopleHub' ? 'San PeopleHub' : rawName
+      companyName = rawName === 'Rans PeopleHub' ? 'SAN HCM' : rawName
     }
   } catch {
     // Fallback ke default

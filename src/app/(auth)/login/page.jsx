@@ -23,11 +23,14 @@ export default function LoginPage() {
   const [mounted, setMounted] = useState(false)
 
   const { login } = useAuthStore()
-  const { loginLogo, companyName, footerText } = useBrandingStore()
+  const { loginLogo, companyName, footerText, fetchBranding } = useBrandingStore()
   const router = useRouter()
 
   useEffect(() => {
     setMounted(true)
+    if (typeof fetchBranding === 'function') {
+      fetchBranding()
+    }
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search)
       const qUser = params.get('username')
@@ -259,7 +262,7 @@ export default function LoginPage() {
         <div className='mt-6 text-center'>
           <p className='text-xs text-white/75 font-medium drop-shadow-sm'>
             {mounted && footerText
-              ? footerText.replace(/Rans PeopleHub/g, 'San PeopleHub').replace(/Â©/g, '©')
+              ? footerText.replace(/Rans PeopleHub/g, companyName || 'SAN HCM').replace(/Â©/g, '©')
               : `© 2026 ${brandName}. All rights reserved.`}
           </p>
         </div>

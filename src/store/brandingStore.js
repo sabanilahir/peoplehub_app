@@ -4,9 +4,9 @@ import { persist } from "zustand/middleware"
 export const DEFAULT_BRAND_LOGO = '/logos/san-logo.png'
 
 const DEFAULT = {
-  companyName: "San PeopleHub",
+  companyName: "SAN HCM",
   iconColor: "#052B52",
-  footerText: "© 2026 San PeopleHub. All rights reserved.",
+  footerText: "© 2026 SAN HCM. All rights reserved.",
   topbarLogo: '/logos/san-logo.png',
   loginLogo: '/logos/san-logo.png',
   favicon: null,

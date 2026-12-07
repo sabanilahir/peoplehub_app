@@ -2,7 +2,7 @@ import './globals.css'
 import DynamicFavicon from '@/components/layout/DynamicFavicon'
 
 export const metadata = {
-  title: 'San PeopleHub',
+  title: 'SAN HCM',
   icons: {
     icon: '/logos/san-logo.png',
     shortcut: '/logos/san-logo.png',
