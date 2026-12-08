@@ -1385,7 +1385,7 @@ export default function PayrollSetupPage() {
                   className="w-full text-xs border border-gray-300 rounded-lg px-3 py-2 focus:outline-teal-600 bg-white"
                   required
                 >
-                  <optgroup label="📁 Tunjangan Rutin (Regular Allowances) — Odoo Structure 6">
+                  <optgroup label="📁 Tunjangan Rutin (Regular Allowances) — Indonesia: Regular Pay-SAN (ID 6)">
                     {poolCatalog.map((p) => {
                       const isAlreadyAdded = (tempConfig.components || []).some((c) => c.code === p.code)
                       return (
@@ -1397,7 +1397,7 @@ export default function PayrollSetupPage() {
                   </optgroup>
                 </select>
                 <div className="flex items-center justify-between text-[10px] text-gray-500 mt-1">
-                  <span>Ditarik dinamis dari Structure ID 6 di Odoo ERP.</span>
+                  <span>Ditarik dinamis dari Structure "Indonesia: Regular Pay-SAN" (ID 6) di Odoo ERP.</span>
                   <span className="font-medium text-teal-700">{poolCatalog.length} tunjangan terdaftar</span>
                 </div>
                 <div className="mt-2.5 p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-lg text-[11px] text-blue-900 flex items-start gap-2">

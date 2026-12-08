@@ -4,9 +4,70 @@ import {
   getSalaryBreakdownConfig,
   getEmployeeAllowanceOverrides,
   calculateSalaryBreakdown,
+  resolveOdooStructureId,
+  REGULAR_PAY_SAN_STRUCTURE_NAME,
 } from './odooWageService.js'
 import { getWorkingDaysFromDb, calculateWorkingDays } from './workdayCalculator.js'
 import { resolveEmployeeOvertimeRate } from './hoPayrollEngine.js'
+
+function getVariableEarningsKey(dateFrom, dateTo) {
+  return `payroll_variable_earnings_${dateFrom}_${dateTo}`
+}
+
+export async function getVariableEarnings(dateFrom, dateTo) {
+  if (!dateFrom || !dateTo) return {}
+  try {
+    const row = await prisma.appState.findUnique({
+      where: { key: getVariableEarningsKey(dateFrom, dateTo) },
+    })
+    if (row?.value) {
+      const parsed = JSON.parse(row.value)
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    }
+  } catch (err) {
+    console.warn('[Variable Earnings] Failed to read:', err.message)
+  }
+  return {}
+}
+
+export async function upsertVariableEarning({
+  dateFrom,
+  dateTo,
+  empId,
+  cateringAmount = 0,
+  thrAmount = 0,
+  otherAmount = 0,
+}) {
+  const key = getVariableEarningsKey(dateFrom, dateTo)
+  const existing = await getVariableEarnings(dateFrom, dateTo)
+  const next = {
+    ...existing,
+    [String(empId)]: {
+      cateringAmount: Math.max(0, Math.round(Number(cateringAmount) || 0)),
+      thrAmount: Math.max(0, Math.round(Number(thrAmount) || 0)),
+      otherAmount: Math.max(0, Math.round(Number(otherAmount) || 0)),
+      updatedAt: new Date().toISOString(),
+    },
+  }
+  await prisma.appState.upsert({
+    where: { key },
+    create: { key, value: JSON.stringify(next) },
+    update: { value: JSON.stringify(next) },
+  })
+  return next[String(empId)]
+}
+
+function findOdooInputType(inputTypes, candidates = [], fallbackId = null) {
+  const normalize = (str) => String(str || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
+  for (const cand of candidates) {
+    const normCand = normalize(cand)
+    const hit = inputTypes.find(
+      (t) => normalize(t.code) === normCand || normalize(t.name) === normCand
+    )
+    if (hit) return hit.id
+  }
+  return fallbackId
+}
 
 /**
  * Menghitung rentang tanggal cut-off presensi (26 bulan lalu s/d 25 bulan berjalan)
@@ -119,9 +180,10 @@ export async function aggregateCutoffAttendance({ dateFrom, dateTo }) {
   const configMap = new Map(configs.map((c) => [c.locationCode, c]))
   const hoConfig = configs.find((c) => c.locationCode === 'ho') || configs[0]
 
-  // 6b. Ambil konfigurasi rasio gaji dan override tunjangan per karyawan
+  // 6b. Ambil konfigurasi rasio gaji, override tunjangan, dan variable earnings periode ini
   const salaryConfig = await getSalaryBreakdownConfig()
   const overrides = await getEmployeeAllowanceOverrides() || {}
+  const variableEarningsMap = await getVariableEarnings(dateFrom, dateTo)
 
   // Kelompokkan presensi per empId
   const attByEmp = new Map()
@@ -297,9 +359,15 @@ export async function aggregateCutoffAttendance({ dateFrom, dateTo }) {
       }
     }
 
-    // D. Estimasi Take Home Pay / Gaji Bersih
+    // D. Variable Earnings Periode (Catering, THR/Bonus, Other) & Subtotal (A) Monetary Earnings
+    const varEarn = variableEarningsMap[emp.id] || variableEarningsMap[String(emp.id)] || {}
+    const cateringAmount = Math.max(0, Math.round(Number(varEarn.cateringAmount) || 0))
+    const thrAmount = Math.max(0, Math.round(Number(varEarn.thrAmount) || 0))
+    const otherAmount = Math.max(0, Math.round(Number(varEarn.otherAmount) || 0))
+
     const baseSalaryForNet = isProrated ? proratedBaseGross : breakdown.grossSalary
-    const netSalaryEstimate = Math.max(0, baseSalaryForNet + overtimeAmount + rewardAmount - totalPenalty - totalLeaveDeductions)
+    const subtotalA = baseSalaryForNet + rewardAmount + overtimeAmount + cateringAmount + thrAmount + otherAmount
+    const netSalaryEstimate = Math.max(0, subtotalA - totalPenalty - totalLeaveDeductions)
 
     return {
       empId: emp.id,
@@ -346,6 +414,11 @@ export async function aggregateCutoffAttendance({ dateFrom, dateTo }) {
       // Lembur (Overtime)
       overtimeHours: Math.round(overtimeHours * 100) / 100,
       overtimeAmount,
+      // Monetary Earnings Tambahan & Subtotal (A)
+      cateringAmount,
+      thrAmount,
+      otherAmount,
+      subtotalA,
       // Potongan Cuti / Absen
       halfDayCount,
       halfDayDeduction,
@@ -421,7 +494,17 @@ export async function syncCutoffToOdoo({
     }
   }
 
-  // 4. Cari input types di Odoo (Ded_abs untuk denda, REIMBURSEMENT untuk reward)
+  // 4. Resolve Structure "Indonesia: Regular Pay-SAN" & Input Types di Odoo
+  const salaryConfig = await getSalaryBreakdownConfig()
+  const targetStructId = await resolveOdooStructureId({
+    jsonRpcUrl,
+    db: s.db,
+    uid,
+    apiKey: s.apiKey,
+    structureName: REGULAR_PAY_SAN_STRUCTURE_NAME,
+    fallbackId: 6,
+  })
+
   const inputTypeRes = await fetch(jsonRpcUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -438,53 +521,22 @@ export async function syncCutoffToOdoo({
   })
   const inputTypes = (await inputTypeRes.json()).result || []
 
-  // Prioritas ID untuk denda keterlambatan: code 'Late', fallback 'ded_abs' atau 'DEDUCTION'
-  let dedType = inputTypes.find((t) => t.code?.toLowerCase() === 'late')
-  if (!dedType) dedType = inputTypes.find((t) => t.code?.toLowerCase() === 'ded_abs')
-  if (!dedType) dedType = inputTypes.find((t) => t.code?.toLowerCase() === 'deduction')
-  const dedTypeId = dedType ? dedType.id : 27
+  const dedTypeId = findOdooInputType(inputTypes, ['late', 'ded_abs', 'deduction'], 29)
+  const reimbTypeId = findOdooInputType(inputTypes, ['attendance_reward', 'attendance reward', 'reimbursement'], 20)
+  const transportTypeId = findOdooInputType(inputTypes, ['transport', 'transport_alw', 'transport allowance'], 12)
+  const npaTypeId = findOdooInputType(inputTypes, ['non_permanent_allowance', 'non permanent allowance', 'npa'], 19)
+  const overtimeTypeId = findOdooInputType(inputTypes, ['overtime'], 21)
+  const cateringTypeId = findOdooInputType(inputTypes, ['catering'], 22)
+  const thrTypeId = findOdooInputType(inputTypes, ['thr', 'thr/bonus'], 18)
+  const otherTypeId = findOdooInputType(inputTypes, ['other', 'other_alw'], 23)
+  const halfLeaveTypeId = findOdooInputType(inputTypes, ['half_leave', 'half leave'], 28)
+  const sickLeaveTypeId = findOdooInputType(inputTypes, ['sick_leave', 'sick leave'], 26)
+  const leaveTypeId = findOdooInputType(inputTypes, ['leave'], 27)
 
-  // Prioritas ID untuk reward kehadiran: code 'Attendance Reward', fallback 'reimbursement'
-  let reimbType = inputTypes.find((t) => t.code?.toLowerCase() === 'attendance reward')
-  if (!reimbType) reimbType = inputTypes.find((t) => t.code?.toLowerCase() === 'reimbursement')
-  const reimbTypeId = reimbType ? reimbType.id : 20
-
-  // ID Input Type untuk Tunjangan Transport (TRANSPORT)
-  let transportType = inputTypes.find((t) => t.code?.toLowerCase() === 'transport')
-  const transportTypeId = transportType ? transportType.id : 12
-
-  // ID Input Type untuk Non Permanent Allowance (NPA)
-  let npaType = inputTypes.find((t) => t.code === 'NPA' || t.name?.toLowerCase().includes('non permanent'))
-  const npaTypeId = npaType ? npaType.id : 19
-
-  // ID Input Type untuk Lembur (Overtime)
-  let overtimeType = inputTypes.find((t) => t.code?.toLowerCase() === 'overtime')
-  const overtimeTypeId = overtimeType ? overtimeType.id : 22
-
-  // ID Input Type untuk Potongan Cuti Setengah Hari (Half Leave)
-  const halfLeaveType = inputTypes.find((t) => t.code?.toLowerCase() === 'half leave')
-  const halfLeaveTypeId = halfLeaveType ? halfLeaveType.id : 26
-
-  // ID Input Type untuk Potongan Cuti Sakit (Sick Leave)
-  const sickLeaveType = inputTypes.find((t) => t.code?.toLowerCase() === 'sick leave')
-  const sickLeaveTypeId = sickLeaveType ? sickLeaveType.id : 24
-
-  // ID Input Type untuk Potongan Unpaid Leave / Mangkir (Leave)
-  const leaveType = inputTypes.find((t) => t.code?.toLowerCase() === 'leave')
-  const leaveTypeId = leaveType ? leaveType.id : 25
-
-  // List ID tipe input yang dikelola PeopleHub (mencakup seluruh komponen dinamis aktif)
+  // List ID tipe input yang dikelola PeopleHub (mencakup seluruh komponen aktif Structure Regular Pay-SAN)
   const dynamicInputTypeIds = (salaryConfig.components || [])
     .filter((c) => !c.isBase)
-    .map((c) => {
-      const match = inputTypes.find(
-        (t) =>
-          t.code?.toLowerCase() === c.odooInputCode?.toLowerCase() ||
-          t.code?.toLowerCase() === c.code?.toLowerCase() ||
-          t.name?.toLowerCase() === c.name?.toLowerCase()
-      )
-      return match ? match.id : null
-    })
+    .map((c) => findOdooInputType(inputTypes, [c.odooInputCode, c.odooRuleCode, c.code, c.name], null))
     .filter(Boolean)
 
   const managedInputTypeIds = Array.from(
@@ -494,12 +546,15 @@ export async function syncCutoffToOdoo({
       transportTypeId,
       npaTypeId,
       overtimeTypeId,
+      cateringTypeId,
+      thrTypeId,
+      otherTypeId,
       halfLeaveTypeId,
       sickLeaveTypeId,
       leaveTypeId,
-      13, // legacy KPI id
+      13, // legacy KPI / INSENTIF id
       ...dynamicInputTypeIds,
-    ])
+    ].filter(Boolean))
   )
 
   // 5. Pay Run Batch (hr.payslip.run) - dibuat jika ada slip baru yang perlu dibuat
@@ -628,7 +683,7 @@ export async function syncCutoffToOdoo({
                     employee_id: odooEmpId,
                     date_from: dateFrom,
                     date_to: dateTo,
-                    struct_id: 6,
+                    struct_id: targetStructId,
                     payslip_run_id: activeRunId || false,
                   }],
                 ],
@@ -736,8 +791,11 @@ export async function syncCutoffToOdoo({
         })
       }
 
-      // 3. Tunjangan-tunjangan Dinamis dari Komponen Gaji (Strategi 2: Pre-Configured Rule Pool)
+      // 3. Tunjangan-tunjangan Dinamis dari Komponen Gaji (Structure Regular Pay-SAN)
+      const npAllowance = emp.nonPermanentAllowance ?? emp.kpiAllowance ?? 0
+      const isNpEnabled = emp.enableNonPermanent ?? emp.enableKpi ?? true
       const dynamicComponents = (salaryConfig.components || []).filter((c) => !c.isBase)
+      const pushedInputTypeIds = new Set()
 
       for (const comp of dynamicComponents) {
         const compItem = emp.items?.[comp.code]
@@ -747,39 +805,68 @@ export async function syncCutoffToOdoo({
         if (compItem) {
           amount = compItem.amount || 0
           isEnabled = compItem.enabled
-        } else if (comp.code === 'TRANS') {
+        } else if (comp.code === 'TRANS' || comp.code === 'TRANSPORT_ALW') {
           amount = emp.transportAllowance || 0
           isEnabled = emp.enableTransport ?? true
-        } else if (comp.code === 'NPA') {
-          amount = emp.nonPermanentAllowance ?? emp.kpiAllowance ?? 0
-          isEnabled = emp.enableNonPermanent ?? emp.enableKpi ?? true
+        } else if (comp.code === 'NPA' || comp.code === 'Non_Permanent_Allowance') {
+          amount = npAllowance
+          isEnabled = isNpEnabled
         }
 
         if (isEnabled && amount > 0) {
-          let matchedType = inputTypes.find(
-            (t) =>
-              t.code?.toLowerCase() === comp.odooInputCode?.toLowerCase() ||
-              t.code?.toLowerCase() === comp.code?.toLowerCase() ||
-              t.name?.toLowerCase() === comp.name?.toLowerCase()
+          let fallbackCompInputId = otherTypeId
+          const codeUpper = String(comp.code || '').toUpperCase()
+          if (codeUpper === 'TRANS' || codeUpper === 'TRANSPORT_ALW') fallbackCompInputId = transportTypeId
+          else if (codeUpper === 'NPA' || codeUpper === 'NON_PERMANENT_ALLOWANCE') fallbackCompInputId = npaTypeId
+          else if (codeUpper === 'CATERING') fallbackCompInputId = cateringTypeId
+          else if (codeUpper === 'THR') fallbackCompInputId = thrTypeId
+          else if (codeUpper === 'OTHER') fallbackCompInputId = otherTypeId
+
+          const matchedTypeId = findOdooInputType(
+            inputTypes,
+            [comp.odooInputCode, comp.odooRuleCode, comp.code, comp.name],
+            fallbackCompInputId
           )
 
-          if (!matchedType) {
-            if (comp.code === 'TRANS') matchedType = { id: transportTypeId }
-            else if (comp.code === 'NPA') matchedType = { id: npaTypeId }
-            else {
-              matchedType = inputTypes.find((t) => t.code?.toLowerCase() === 'other_alw')
-            }
-          }
-
-          if (matchedType?.id) {
+          if (matchedTypeId) {
+            pushedInputTypeIds.add(matchedTypeId)
             newInputs.push({
               payslip_id: payslipId,
-              input_type_id: matchedType.id,
+              input_type_id: matchedTypeId,
               name: comp.name,
               amount,
             })
           }
         }
+      }
+
+      // 4. Monetary Earnings Variabel Tambahan (Catering, THR/Bonus, Other)
+      if ((emp.cateringAmount || 0) > 0 && cateringTypeId && !pushedInputTypeIds.has(cateringTypeId)) {
+        pushedInputTypeIds.add(cateringTypeId)
+        newInputs.push({
+          payslip_id: payslipId,
+          input_type_id: cateringTypeId,
+          name: 'Catering',
+          amount: emp.cateringAmount,
+        })
+      }
+      if ((emp.thrAmount || 0) > 0 && thrTypeId && !pushedInputTypeIds.has(thrTypeId)) {
+        pushedInputTypeIds.add(thrTypeId)
+        newInputs.push({
+          payslip_id: payslipId,
+          input_type_id: thrTypeId,
+          name: 'THR/Bonus',
+          amount: emp.thrAmount,
+        })
+      }
+      if ((emp.otherAmount || 0) > 0 && otherTypeId && !pushedInputTypeIds.has(otherTypeId)) {
+        pushedInputTypeIds.add(otherTypeId)
+        newInputs.push({
+          payslip_id: payslipId,
+          input_type_id: otherTypeId,
+          name: 'Other',
+          amount: emp.otherAmount,
+        })
       }
 
       // 5. Lembur (Overtime)
@@ -873,12 +960,16 @@ export async function syncCutoffToOdoo({
         kpiAmount: isNpEnabled ? npAllowance : 0, // alias
         overtimeHours: emp.overtimeHours,
         overtimeAmount: emp.overtimeAmount,
+        cateringAmount: emp.cateringAmount || 0,
+        thrAmount: emp.thrAmount || 0,
+        otherAmount: emp.otherAmount || 0,
+        subtotalA: emp.subtotalA || 0,
         halfDayDeduction: emp.halfDayDeduction,
         sickLeaveDeduction: emp.sickLeaveDeduction,
         unpaidLeaveDeduction: emp.unpaidLeaveDeduction,
         totalLeaveDeductions: emp.totalLeaveDeductions,
         status: 'synced',
-        message: `Berhasil diupdate ke Draft Slip #${payslipId} (${targetSlip.name}). Lembur: Rp ${emp.overtimeAmount.toLocaleString('id-ID')}, NPA: Rp ${(isNpEnabled ? npAllowance : 0).toLocaleString('id-ID')}, Denda: Rp ${emp.totalPenalty.toLocaleString('id-ID')}, Reward: Rp ${emp.rewardAmount.toLocaleString('id-ID')}, Potongan Cuti: Rp ${emp.totalLeaveDeductions.toLocaleString('id-ID')}`,
+        message: `Berhasil diupdate ke Draft Slip #${payslipId} (${targetSlip.name}). Subtotal(A): Rp ${(emp.subtotalA || 0).toLocaleString('id-ID')}, Lembur: Rp ${emp.overtimeAmount.toLocaleString('id-ID')}, NPA: Rp ${(isNpEnabled ? npAllowance : 0).toLocaleString('id-ID')}, Denda: Rp ${emp.totalPenalty.toLocaleString('id-ID')}, Reward: Rp ${emp.rewardAmount.toLocaleString('id-ID')}, Potongan Cuti: Rp ${emp.totalLeaveDeductions.toLocaleString('id-ID')}`,
       })
     } catch (empErr) {
       failedCount++
@@ -894,6 +985,8 @@ export async function syncCutoffToOdoo({
 
   return {
     success: true,
+    structureId: targetStructId,
+    structureName: REGULAR_PAY_SAN_STRUCTURE_NAME,
     runId,
     runName,
     dateFrom,

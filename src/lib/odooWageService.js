@@ -2,6 +2,76 @@
 import { prisma } from './prisma.js'
 
 export const RULE_POOL_CACHE_KEY = 'odoo_salary_rule_pool'
+export const REGULAR_PAY_SAN_STRUCTURE_NAME = 'Indonesia: Regular Pay-SAN'
+
+/**
+ * Resolve hr.payroll.structure ID dynamically by name ("Indonesia: Regular Pay-SAN") with fallback.
+ */
+export async function resolveOdooStructureId({
+  jsonRpcUrl,
+  db,
+  uid,
+  apiKey,
+  structureName = REGULAR_PAY_SAN_STRUCTURE_NAME,
+  fallbackId = 6,
+}) {
+  try {
+    const res = await fetch(jsonRpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        method: 'call',
+        params: {
+          service: 'object',
+          method: 'execute_kw',
+          args: [
+            db,
+            uid,
+            apiKey,
+            'hr.payroll.structure',
+            'search_read',
+            [[['name', 'ilike', structureName]]],
+            { fields: ['id', 'name', 'code'], limit: 5 },
+          ],
+        },
+        id: 29,
+      }),
+    })
+    const structs = (await res.json()).result || []
+    const exact = structs.find((st) => (st.name || '').trim().toLowerCase() === structureName.toLowerCase())
+    if (exact?.id) return exact.id
+    if (structs[0]?.id) return structs[0].id
+  } catch (err) {
+    console.warn(`[Odoo Structure] Gagal resolve "${structureName}", pakai fallback ID ${fallbackId}:`, err.message)
+  }
+  return fallbackId
+}
+
+function alignComponentOdooCodes(comp) {
+  if (!comp || typeof comp !== 'object') return comp
+  const code = String(comp.code || '').trim()
+  const upper = code.toUpperCase()
+  if (upper === 'BASIC') {
+    return { ...comp, odooRuleCode: 'BASIC', odooInputCode: 'BASIC' }
+  }
+  if (upper === 'TRANS' || upper === 'TRANSPORT_ALW') {
+    return { ...comp, odooRuleCode: 'TRANSPORT_ALW', odooInputCode: 'TRANSPORT' }
+  }
+  if (upper === 'NPA' || upper === 'NON_PERMANENT_ALLOWANCE') {
+    return { ...comp, odooRuleCode: 'Non_Permanent_Allowance', odooInputCode: 'Non_Permanent_Allowance' }
+  }
+  if (upper === 'CATERING') {
+    return { ...comp, odooRuleCode: comp.odooRuleCode || 'Catering', odooInputCode: comp.odooInputCode || 'Catering' }
+  }
+  if (upper === 'THR') {
+    return { ...comp, odooRuleCode: comp.odooRuleCode || 'THR', odooInputCode: comp.odooInputCode || 'THR' }
+  }
+  if (upper === 'OTHER') {
+    return { ...comp, odooRuleCode: comp.odooRuleCode || 'Other', odooInputCode: comp.odooInputCode || 'Other' }
+  }
+  return comp
+}
 
 /**
  * Komponen yang sudah memiliki formula perhitungan otomatis di Kalkulator Payroll / Presensi PeopleHub
@@ -12,8 +82,10 @@ export const CALCULATOR_EXCLUDED_CODES = [
   'attendance_reward',
   'late',
   'sick leave',
+  'sick_leave',
   'leave',
   'half leave',
+  'half_leave',
   'jht',
   'jp',
   'bpjs_kesehatan_ded',
@@ -155,7 +227,16 @@ export async function fetchOdooSalaryRules({ forceRefresh = false, onlyPercentag
     catIds = catsByName.map((c) => c.id)
   }
 
-  // 5. Query Salary Rules pada Structure ID 6 (atau yang aktif)
+  // 5. Resolve Structure ID untuk "Indonesia: Regular Pay-SAN" (fallback ID 6) & query Salary Rules
+  const targetStructId = await resolveOdooStructureId({
+    jsonRpcUrl,
+    db: s.db,
+    uid,
+    apiKey: s.apiKey,
+    structureName: REGULAR_PAY_SAN_STRUCTURE_NAME,
+    fallbackId: 6,
+  })
+
   const ruleRes = await fetch(jsonRpcUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -171,7 +252,7 @@ export async function fetchOdooSalaryRules({ forceRefresh = false, onlyPercentag
           s.apiKey,
           'hr.salary.rule',
           'search_read',
-          [[['struct_id', '=', 6], ['category_id', 'in', catIds]]],
+          [[['struct_id', '=', targetStructId], ['category_id', 'in', catIds]]],
           { fields: ['id', 'name', 'code', 'category_id', 'amount_select'], order: 'category_id asc, name asc' },
         ],
       },
@@ -208,8 +289,9 @@ export async function fetchOdooSalaryRules({ forceRefresh = false, onlyPercentag
       (t) =>
         (t.code && t.code.toLowerCase() === codeLower) ||
         (t.name && t.name.toLowerCase() === nameLower) ||
-        (codeLower === 'np_allowance' && (t.code === 'NPA' || t.name?.toLowerCase().includes('non permanent'))) ||
-        (codeLower === 'transport' && t.code?.toLowerCase() === 'transport')
+        ((codeLower === 'np_allowance' || codeLower === 'non_permanent_allowance') &&
+          (t.code === 'Non_Permanent_Allowance' || t.code === 'NPA' || t.name?.toLowerCase().includes('non permanent'))) ||
+        ((codeLower === 'transport' || codeLower === 'transport_alw') && t.code?.toLowerCase() === 'transport')
     )
 
     return {
@@ -222,6 +304,8 @@ export async function fetchOdooSalaryRules({ forceRefresh = false, onlyPercentag
       odooInputCode: matchInput?.code || r.code,
       amountSelect: r.amount_select,
       isSickDeductible: codeLower.includes('transport'),
+      structureId: targetStructId,
+      structureName: REGULAR_PAY_SAN_STRUCTURE_NAME,
     }
   })
 
@@ -229,8 +313,23 @@ export async function fetchOdooSalaryRules({ forceRefresh = false, onlyPercentag
   try {
     await prisma.appState.upsert({
       where: { key: RULE_POOL_CACHE_KEY },
-      update: { value: JSON.stringify({ updatedAt: Date.now(), rules: catalog }) },
-      create: { key: RULE_POOL_CACHE_KEY, value: JSON.stringify({ updatedAt: Date.now(), rules: catalog }) },
+      update: {
+        value: JSON.stringify({
+          updatedAt: Date.now(),
+          structureId: targetStructId,
+          structureName: REGULAR_PAY_SAN_STRUCTURE_NAME,
+          rules: catalog,
+        }),
+      },
+      create: {
+        key: RULE_POOL_CACHE_KEY,
+        value: JSON.stringify({
+          updatedAt: Date.now(),
+          structureId: targetStructId,
+          structureName: REGULAR_PAY_SAN_STRUCTURE_NAME,
+          rules: catalog,
+        }),
+      },
     })
   } catch (err) {
     console.warn('Gagal menyimpan cache rule pool Odoo:', err.message)
@@ -261,8 +360,8 @@ export const DEFAULT_COMPONENTS = [
     isBase: false,
     isRemovable: true,
     isSickDeductible: true,
-    odooRuleCode: 'TRANS',
-    odooInputCode: 'transport',
+    odooRuleCode: 'TRANSPORT_ALW',
+    odooInputCode: 'TRANSPORT',
   },
   {
     id: 'comp_npa',
@@ -272,8 +371,8 @@ export const DEFAULT_COMPONENTS = [
     isBase: false,
     isRemovable: true,
     isSickDeductible: false,
-    odooRuleCode: 'NPA',
-    odooInputCode: 'NPA',
+    odooRuleCode: 'Non_Permanent_Allowance',
+    odooInputCode: 'Non_Permanent_Allowance',
   },
 ]
 
@@ -337,7 +436,9 @@ export function normalizeSalaryConfig(raw) {
     return { ...DEFAULT_SALARY_BREAKDOWN_CONFIG }
   }
 
-  let components = Array.isArray(raw.components) && raw.components.length > 0 ? raw.components : null
+  let components = Array.isArray(raw.components) && raw.components.length > 0
+    ? raw.components.map(alignComponentOdooCodes)
+    : null
 
   if (!components) {
     const basic = typeof raw.basicPercent === 'number' ? raw.basicPercent : 75
@@ -363,8 +464,8 @@ export function normalizeSalaryConfig(raw) {
         isBase: false,
         isRemovable: true,
         isSickDeductible: true,
-        odooRuleCode: 'TRANS',
-        odooInputCode: 'transport',
+        odooRuleCode: 'TRANSPORT_ALW',
+        odooInputCode: 'TRANSPORT',
       },
       {
         id: 'comp_npa',
@@ -374,8 +475,8 @@ export function normalizeSalaryConfig(raw) {
         isBase: false,
         isRemovable: true,
         isSickDeductible: false,
-        odooRuleCode: 'NPA',
-        odooInputCode: 'NPA',
+        odooRuleCode: 'Non_Permanent_Allowance',
+        odooInputCode: 'Non_Permanent_Allowance',
       },
     ]
   }
@@ -467,7 +568,7 @@ export async function saveSalaryBreakdownConfig(config) {
 
   let components = null
   if (Array.isArray(config.components) && config.components.length > 0) {
-    components = config.components.map((c) => ({
+    components = config.components.map((c) => alignComponentOdooCodes({
       ...c,
       percent: Math.max(0, Number(c.percent) || 0),
     }))
@@ -495,8 +596,8 @@ export async function saveSalaryBreakdownConfig(config) {
         isBase: false,
         isRemovable: true,
         isSickDeductible: true,
-        odooRuleCode: 'TRANS',
-        odooInputCode: 'transport',
+        odooRuleCode: 'TRANSPORT_ALW',
+        odooInputCode: 'TRANSPORT',
       },
       {
         id: 'comp_npa',
@@ -506,8 +607,8 @@ export async function saveSalaryBreakdownConfig(config) {
         isBase: false,
         isRemovable: true,
         isSickDeductible: false,
-        odooRuleCode: 'NPA',
-        odooInputCode: 'NPA',
+        odooRuleCode: 'Non_Permanent_Allowance',
+        odooInputCode: 'Non_Permanent_Allowance',
       },
     ]
   }

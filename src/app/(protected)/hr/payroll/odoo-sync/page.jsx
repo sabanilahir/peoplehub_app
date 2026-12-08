@@ -84,6 +84,8 @@ export default function OdooPayrollSyncPage() {
   const [syncResult, setSyncResult] = useState(null)
   const [actionMsg, setActionMsg] = useState(null)
   const [selectedDetail, setSelectedDetail] = useState(null)
+  const [varEarningsForm, setVarEarningsForm] = useState({ cateringAmount: 0, thrAmount: 0, otherAmount: 0 })
+  const [savingVarEarnings, setSavingVarEarnings] = useState(false)
   const [pendingOtCount, setPendingOtCount] = useState(0)
 
   // Top-Level Active Tab
@@ -113,6 +115,60 @@ export default function OdooPayrollSyncPage() {
   const flash = (text, type = 'success') => {
     setActionMsg({ text, type })
     setTimeout(() => setActionMsg(null), 4000)
+  }
+
+  const openDetailModal = (row) => {
+    setSelectedDetail(row)
+    setVarEarningsForm({
+      cateringAmount: row?.cateringAmount || 0,
+      thrAmount: row?.thrAmount || 0,
+      otherAmount: row?.otherAmount || 0,
+    })
+  }
+
+  const handleSaveVariableEarnings = async () => {
+    if (!selectedDetail) return
+    try {
+      setSavingVarEarnings(true)
+      const res = await fetch('/api/odoo/payroll/sync', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          empId: selectedDetail.empId,
+          dateFrom: range.dateFrom,
+          dateTo: range.dateTo,
+          cateringAmount: Number(varEarningsForm.cateringAmount) || 0,
+          thrAmount: Number(varEarningsForm.thrAmount) || 0,
+          otherAmount: Number(varEarningsForm.otherAmount) || 0,
+        }),
+      })
+      const json = await res.json()
+      if (!json.success) {
+        flash(json.error || 'Gagal menyimpan variable earnings.', 'error')
+        return
+      }
+      const cAmt = json.data?.cateringAmount || 0
+      const tAmt = json.data?.thrAmount || 0
+      const oAmt = json.data?.otherAmount || 0
+      const baseGross = selectedDetail.isProrated ? selectedDetail.proratedBaseGross : selectedDetail.grossSalary
+      const newSubtotalA = (baseGross || 0) + (selectedDetail.rewardAmount || 0) + (selectedDetail.overtimeAmount || 0) + cAmt + tAmt + oAmt
+      const newNet = Math.max(0, newSubtotalA - (selectedDetail.totalPenalty || 0) - (selectedDetail.totalLeaveDeductions || 0))
+      const updatedRow = {
+        ...selectedDetail,
+        cateringAmount: cAmt,
+        thrAmount: tAmt,
+        otherAmount: oAmt,
+        subtotalA: newSubtotalA,
+        netSalaryEstimate: newNet,
+      }
+      setSelectedDetail(updatedRow)
+      setData((prev) => prev.map((row) => (row.empId === updatedRow.empId ? updatedRow : row)))
+      flash(`Monetary Earnings tambahan (${updatedRow.name}) disimpan. Subtotal (A): Rp ${newSubtotalA.toLocaleString('id-ID')}`)
+    } catch (err) {
+      flash(err.message || 'Gagal menyimpan variable earnings.', 'error')
+    } finally {
+      setSavingVarEarnings(false)
+    }
   }
 
   // Hitung jumlah rekening per status (Terisi vs Belum Diisi vs Sumber)
@@ -501,6 +557,10 @@ export default function OdooPayrollSyncPage() {
       'Gross Salary',
       'Jam Lembur',
       'Uang Lembur (+)',
+      'Catering (+)',
+      'THR/Bonus (+)',
+      'Other (+)',
+      'Subtotal (A) Monetary Earnings',
       'Potong 1/2 Hari (Hari)',
       'Potongan 1/2 Hari (-)',
       'Cuti Sakit (Hari)',
@@ -531,6 +591,10 @@ export default function OdooPayrollSyncPage() {
       r.grossSalary || 0,
       r.overtimeHours || 0,
       r.overtimeAmount || 0,
+      r.cateringAmount || 0,
+      r.thrAmount || 0,
+      r.otherAmount || 0,
+      r.subtotalA || 0,
       r.halfDayCount || 0,
       r.halfDayDeduction || 0,
       r.sickDays || 0,
@@ -961,8 +1025,27 @@ export default function OdooPayrollSyncPage() {
                           </span>
                         </div>
                         <div className="text-[10px] text-gray-500 font-sans">
-                          Gross: <strong className="text-gray-900 font-mono font-bold">Rp {(r.grossSalary || 0).toLocaleString('id-ID')}</strong>
+                          Subtotal (A): <strong className="text-gray-900 font-mono font-bold">Rp {(r.subtotalA ?? r.grossSalary ?? 0).toLocaleString('id-ID')}</strong>
                         </div>
+                        {((r.cateringAmount || 0) > 0 || (r.thrAmount || 0) > 0 || (r.otherAmount || 0) > 0) && (
+                          <div className="flex flex-wrap gap-1 text-[9px]">
+                            {(r.cateringAmount || 0) > 0 && (
+                              <span className="px-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                Catering: +Rp {r.cateringAmount.toLocaleString('id-ID')}
+                              </span>
+                            )}
+                            {(r.thrAmount || 0) > 0 && (
+                              <span className="px-1 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                                THR: +Rp {r.thrAmount.toLocaleString('id-ID')}
+                              </span>
+                            )}
+                            {(r.otherAmount || 0) > 0 && (
+                              <span className="px-1 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                Other: +Rp {r.otherAmount.toLocaleString('id-ID')}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </Td>
 
@@ -1108,9 +1191,9 @@ export default function OdooPayrollSyncPage() {
                     {/* Tombol Rincian */}
                     <Td>
                       <button
-                        onClick={() => setSelectedDetail(r)}
+                        onClick={() => openDetailModal(r)}
                         className="px-2 py-1 text-[10px] font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-md transition cursor-pointer flex items-center gap-1"
-                        title="Lihat rincian 6 aturan payroll & komponen Odoo"
+                        title="Lihat rincian Monetary Earnings (Regular Pay-SAN) & komponen Odoo"
                       >
                         <Icon e="🔍" size={11} />
                         <span>Rincian</span>
@@ -1898,16 +1981,108 @@ export default function OdooPayrollSyncPage() {
                   </div>
 
                   {/* Reward Kehadiran */}
-                  <div className="flex items-center justify-between py-1.5">
+                  <div className="flex items-center justify-between py-1.5 border-b border-gray-200">
                     <div className="flex items-center gap-2">
                       <span className="text-purple-700 font-bold">🎁 Reward Kehadiran Penuh</span>
                       <span className="text-[10px] text-gray-500 font-mono">
-                        (Item Odoo: Attendance Reward)
+                        (Item Odoo: Attendance_Reward)
                       </span>
                     </div>
                     <span className="font-bold text-purple-700 font-mono">
                       {selectedDetail.rewardAmount > 0 ? `+Rp ${selectedDetail.rewardAmount.toLocaleString('id-ID')}` : 'Rp 0'}
                     </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Monetary Earnings (Structure: Indonesia: Regular Pay-SAN) */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Monetary Earnings — Indonesia: Regular Pay-SAN
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={handleSaveVariableEarnings}
+                    disabled={savingVarEarnings}
+                    className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition cursor-pointer disabled:opacity-50"
+                  >
+                    {savingVarEarnings ? 'Menyimpan...' : '💾 Simpan Catering/THR/Other'}
+                  </button>
+                </div>
+                <div className="border border-fuchsia-200 rounded-xl overflow-hidden text-xs bg-white">
+                  <div className="bg-fuchsia-700 text-white px-3 py-1.5 font-bold flex items-center justify-between text-[11px]">
+                    <span>Komponen Monetary Earnings</span>
+                    <span>Rule Odoo / Nominal</span>
+                  </div>
+                  <div className="divide-y divide-gray-100 px-3">
+                    <div className="flex items-center justify-between py-1.5">
+                      <span>Basic Salary <span className="text-[10px] text-gray-400 font-mono">(BASIC · 75%)</span></span>
+                      <span className="font-mono font-semibold">Rp {(selectedDetail.basicSalary || 0).toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span>Non Permanent Allowance <span className="text-[10px] text-gray-400 font-mono">(Non_Permanent_Allowance · 10%)</span></span>
+                      <span className="font-mono font-semibold">
+                        Rp {((selectedDetail.enableNonPermanent ?? selectedDetail.enableKpi) ? (selectedDetail.nonPermanentAllowance ?? selectedDetail.kpiAllowance ?? 0) : 0).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span>Transport Allowance <span className="text-[10px] text-gray-400 font-mono">(TRANSPORT_ALW · 15%)</span></span>
+                      <span className="font-mono font-semibold">
+                        Rp {(selectedDetail.enableTransport ? (selectedDetail.transportAllowance || 0) : 0).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span>Attendance Reward <span className="text-[10px] text-gray-400 font-mono">(Attendance_Reward)</span></span>
+                      <span className="font-mono font-semibold text-purple-700">Rp {(selectedDetail.rewardAmount || 0).toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span>Overtime <span className="text-[10px] text-gray-400 font-mono">(Overtime)</span></span>
+                      <span className="font-mono font-semibold text-emerald-700">Rp {(selectedDetail.overtimeAmount || 0).toLocaleString('id-ID')}</span>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5 gap-3">
+                      <label className="text-gray-700">Catering <span className="text-[10px] text-gray-400 font-mono">(Catering)</span></label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={varEarningsForm.cateringAmount}
+                        onChange={(e) => setVarEarningsForm((p) => ({ ...p, cateringAmount: Number(e.target.value) || 0 }))}
+                        className="w-36 text-right font-mono text-xs border border-gray-300 rounded px-2 py-1 focus:outline-teal-600"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between py-1.5 gap-3">
+                      <label className="text-gray-700">THR/ Bonus <span className="text-[10px] text-gray-400 font-mono">(THR)</span></label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={varEarningsForm.thrAmount}
+                        onChange={(e) => setVarEarningsForm((p) => ({ ...p, thrAmount: Number(e.target.value) || 0 }))}
+                        className="w-36 text-right font-mono text-xs border border-gray-300 rounded px-2 py-1 focus:outline-teal-600"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between py-1.5 gap-3">
+                      <label className="text-gray-700">Other <span className="text-[10px] text-gray-400 font-mono">(Other)</span></label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={varEarningsForm.otherAmount}
+                        onChange={(e) => setVarEarningsForm((p) => ({ ...p, otherAmount: Number(e.target.value) || 0 }))}
+                        className="w-36 text-right font-mono text-xs border border-gray-300 rounded px-2 py-1 focus:outline-teal-600"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between py-2 bg-fuchsia-50/70 -mx-3 px-3 font-bold text-fuchsia-950">
+                      <span>Subtotal (A)</span>
+                      <span className="font-mono text-sm">
+                        Rp {(
+                          ((selectedDetail.isProrated ? selectedDetail.proratedBaseGross : selectedDetail.grossSalary) || 0) +
+                          (selectedDetail.rewardAmount || 0) +
+                          (selectedDetail.overtimeAmount || 0) +
+                          (Number(varEarningsForm.cateringAmount) || 0) +
+                          (Number(varEarningsForm.thrAmount) || 0) +
+                          (Number(varEarningsForm.otherAmount) || 0)
+                        ).toLocaleString('id-ID')}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>

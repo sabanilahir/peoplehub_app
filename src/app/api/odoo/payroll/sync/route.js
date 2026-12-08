@@ -4,7 +4,9 @@ import {
   aggregateCutoffAttendance,
   syncCutoffToOdoo,
   getOdooDraftPayslipsMap,
+  upsertVariableEarning,
 } from '@/lib/odooPayrollService'
+import { REGULAR_PAY_SAN_STRUCTURE_NAME } from '@/lib/odooWageService'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,9 +67,17 @@ export async function GET(request) {
     const totalUnpaidDeductionSum = enhancedSummary.reduce((acc, s) => acc + (s.unpaidLeaveDeduction || 0), 0)
     const totalLeaveDeductionSum = enhancedSummary.reduce((acc, s) => acc + (s.totalLeaveDeductions || 0), 0)
     const totalGrossSum = enhancedSummary.reduce((acc, s) => acc + (s.grossSalary || 0), 0)
+    const totalCateringSum = enhancedSummary.reduce((acc, s) => acc + (s.cateringAmount || 0), 0)
+    const totalThrSum = enhancedSummary.reduce((acc, s) => acc + (s.thrAmount || 0), 0)
+    const totalOtherSum = enhancedSummary.reduce((acc, s) => acc + (s.otherAmount || 0), 0)
+    const totalSubtotalASum = enhancedSummary.reduce((acc, s) => acc + (s.subtotalA || 0), 0)
+    const withVariableEarningsCount = enhancedSummary.filter(
+      (s) => (s.cateringAmount || 0) > 0 || (s.thrAmount || 0) > 0 || (s.otherAmount || 0) > 0
+    ).length
 
     return NextResponse.json({
       success: true,
+      structureName: REGULAR_PAY_SAN_STRUCTURE_NAME,
       range,
       stats: {
         totalEmployees,
@@ -81,6 +91,7 @@ export async function GET(request) {
         withOvertimeCount,
         withLeaveDeductionCount,
         withProrateCount,
+        withVariableEarningsCount,
         totalPenaltySum,
         totalRewardSum,
         totalBasicSum,
@@ -89,6 +100,10 @@ export async function GET(request) {
         totalKpiSum: totalNonPermanentSum, // alias
         totalOvertimeSum,
         totalOvertimeHoursSum: Math.round(totalOvertimeHoursSum * 100) / 100,
+        totalCateringSum,
+        totalThrSum,
+        totalOtherSum,
+        totalSubtotalASum,
         totalHalfDayDeductionSum,
         totalSickDeductionSum,
         totalUnpaidDeductionSum,
@@ -136,6 +151,39 @@ export async function POST(request) {
     return NextResponse.json(result)
   } catch (error) {
     console.error('Error in POST /api/odoo/payroll/sync:', error)
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+  }
+}
+
+// PATCH: Simpan input Monetary Earnings variabel per periode (Catering, THR/Bonus, Other)
+export async function PATCH(request) {
+  try {
+    const body = await request.json().catch(() => ({}))
+    const { empId, dateFrom: customFrom, dateTo: customTo, dateRef, cateringAmount, thrAmount, otherAmount } = body
+    if (!empId) {
+      return NextResponse.json({ success: false, error: 'empId wajib diisi' }, { status: 400 })
+    }
+
+    let dateFrom = customFrom
+    let dateTo = customTo
+    if (!dateFrom || !dateTo) {
+      const range = getCutoffDateRange(dateRef)
+      dateFrom = range.dateFrom
+      dateTo = range.dateTo
+    }
+
+    const saved = await upsertVariableEarning({
+      dateFrom,
+      dateTo,
+      empId,
+      cateringAmount,
+      thrAmount,
+      otherAmount,
+    })
+
+    return NextResponse.json({ success: true, data: saved, dateFrom, dateTo })
+  } catch (error) {
+    console.error('Error in PATCH /api/odoo/payroll/sync:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }
