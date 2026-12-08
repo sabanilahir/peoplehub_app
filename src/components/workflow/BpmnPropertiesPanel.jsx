@@ -708,9 +708,12 @@ export default function BpmnPropertiesPanel({
         <button
           type="button"
           onClick={handleSave}
-          className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-xs shadow-sm transition flex items-center justify-center gap-1.5"
+          className={`w-full py-2 px-4 rounded-lg font-medium text-xs shadow-sm transition flex items-center justify-center gap-1.5 text-white ${
+            savedBadge ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
+          }`}
         >
-          <span>💾</span> Terapkan ke Elemen Diagram
+          <span>{savedBadge ? '✓' : '💾'}</span>
+          {savedBadge ? 'Berhasil Diterapkan ke Diagram!' : 'Terapkan ke Elemen Diagram'}
         </button>
       </div>
 

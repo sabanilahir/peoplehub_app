@@ -465,7 +465,7 @@ const BpmnDesigner = forwardRef(function BpmnDesigner(
     if (!el) return
 
     const bo = el.businessObject
-    bo.$attrs = bo.$attrs || {}
+    const attrs = bo.$attrs
 
     const updates = {}
     if (props.name !== undefined) {
@@ -473,14 +473,16 @@ const BpmnDesigner = forwardRef(function BpmnDesigner(
     }
 
     if (el.type.includes('Task') || el.type.includes('StartEvent')) {
-      if (props.candidateGroups && el.type.includes('Task')) bo.$attrs['flowable:candidateGroups'] = props.candidateGroups
-      else delete bo.$attrs['flowable:candidateGroups']
+      if (attrs) {
+        if (props.candidateGroups && el.type.includes('Task')) attrs['flowable:candidateGroups'] = props.candidateGroups
+        else delete attrs['flowable:candidateGroups']
 
-      if (props.assignee && el.type.includes('Task')) bo.$attrs['flowable:assignee'] = props.assignee
-      else delete bo.$attrs['flowable:assignee']
+        if (props.assignee && el.type.includes('Task')) attrs['flowable:assignee'] = props.assignee
+        else delete attrs['flowable:assignee']
 
-      if (props.formKey) bo.$attrs['flowable:formKey'] = props.formKey
-      else delete bo.$attrs['flowable:formKey']
+        if (props.formKey) attrs['flowable:formKey'] = props.formKey
+        else delete attrs['flowable:formKey']
+      }
     }
 
     if (el.type === 'bpmn:SequenceFlow') {
