@@ -147,9 +147,6 @@ export async function GET(request) {
               const nameLower = (list.name || '').toLowerCase().trim()
               userCandidateGroups.add(nameLower)
               userCandidateGroups.add(String(list.id))
-              if (nameLower.includes('hr')) userCandidateGroups.add('hr')
-              if (nameLower.includes('manager')) userCandidateGroups.add('managers')
-              if (nameLower.includes('finance')) userCandidateGroups.add('finance')
             }
           }
         }

@@ -247,24 +247,14 @@ export default function BpmnPropertiesPanel({
 
   const getUserlistSlug = (ul) => (ul.name || '').toLowerCase().replace(/[^a-z0-9_-]/g, '_')
 
-  const getUserlistAlias = (ul) => {
-    const lower = (ul.name || '').toLowerCase()
-    if (lower.includes('hr')) return 'hr'
-    if (lower.includes('manager')) return 'managers'
-    if (lower.includes('finance')) return 'finance'
-    if (lower.includes('supervisor')) return 'supervisors'
-    return getUserlistSlug(ul)
-  }
-
   const isUserlistActive = (ul) => {
     const current = formData.candidateGroups
       .split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
     const slug = getUserlistSlug(ul)
-    const alias = getUserlistAlias(ul)
     const nameLower = (ul.name || '').toLowerCase().trim()
-    return current.includes(slug) || current.includes(alias) || current.includes(nameLower)
+    return current.includes(slug) || current.includes(nameLower) || current.includes(String(ul.id))
   }
 
   const toggleUserlist = (ul) => {
@@ -273,7 +263,6 @@ export default function BpmnPropertiesPanel({
       .map((s) => s.trim())
       .filter(Boolean)
     const slug = getUserlistSlug(ul)
-    const alias = getUserlistAlias(ul)
     const nameLower = (ul.name || '').toLowerCase().trim()
 
     const active = isUserlistActive(ul)
@@ -281,11 +270,10 @@ export default function BpmnPropertiesPanel({
     if (active) {
       updated = current.filter((c) => {
         const l = c.toLowerCase()
-        return l !== slug && l !== alias && l !== nameLower
+        return l !== slug && l !== nameLower && l !== String(ul.id)
       })
     } else {
-      const toAdd = alias !== slug ? [alias, slug] : [slug]
-      const set = new Set([...current, ...toAdd])
+      const set = new Set([...current, slug])
       updated = Array.from(set)
     }
     setFormData({ ...formData, candidateGroups: updated.join(', ') })
