@@ -672,6 +672,24 @@ export async function GET(request) {
       console.warn('[Odoo Sync] Error syncing contact bank accounts:', bankErr.message)
     }
 
+    // Deactivate Odoo-imported employees that were deleted or archived in Odoo
+    let deactivated = 0
+    const syncedOdooIds = odooEmployees.map((e) => String(e.id))
+    if (syncedOdooIds.length > 0) {
+      const deactivateRes = await prisma.employee.updateMany({
+        where: {
+          imported_from: 'odoo',
+          status: { not: 'Inactive' },
+          odoo_id: { not: null, notIn: syncedOdooIds },
+        },
+        data: {
+          status: 'Inactive',
+          last_sync_at: new Date(),
+        },
+      })
+      deactivated = deactivateRes.count || 0
+    }
+
     // Update lastSyncAt in OdooSettings
     await prisma.odooSettings.updateMany({
       data: { lastSyncAt: new Date() }
@@ -679,8 +697,8 @@ export async function GET(request) {
 
     return NextResponse.json({ 
       success: true, 
-      message: `Employees: ${created} created, ${updated} updated. Users: ${usersCreated} created. Email: ${emailsSent} sent, ${emailsSkipped} skipped, ${emailsFailed} failed.`,
-      data: { created, updated, usersCreated, emailsSent, emailsSkipped, emailsFailed, createdUsers, total: odooEmployees.length, departments: Object.keys(deptMap).length, jobs: Object.keys(jobMap).length }
+      message: `Employees: ${created} created, ${updated} updated, ${deactivated} deactivated. Users: ${usersCreated} created. Email: ${emailsSent} sent, ${emailsSkipped} skipped, ${emailsFailed} failed.`,
+      data: { created, updated, deactivated, usersCreated, emailsSent, emailsSkipped, emailsFailed, createdUsers, total: odooEmployees.length, departments: Object.keys(deptMap).length, jobs: Object.keys(jobMap).length }
     })
 
   } catch (error) {
