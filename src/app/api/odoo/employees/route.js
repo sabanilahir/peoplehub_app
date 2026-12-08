@@ -189,7 +189,7 @@ export async function GET(request) {
 
     // -- Step 3: Fetch Employees from Odoo --------------------------------------
     const odooFields = [
-      "id", "name", "active",
+      "id", "name", "active", "barcode",
       "work_email", "work_phone", "mobile_phone",
       "department_id", "job_id", "job_title",
       "parent_id", "work_location_id", "work_location_name",
@@ -429,15 +429,48 @@ export async function GET(request) {
       const resolvedRole = resolveUserRole(empData)
       empData.role = resolvedRole
 
-      const existing = await prisma.employee.findFirst({ where: { odoo_id: String(emp.id) } })
+      const odooBarcode = cleanStr(emp.barcode)
+      const empKtp = cleanStr(emp.identification_id)
+      const empName = cleanStr(emp.name)
+
+      // Match order: odoo_id -> barcode (NIK) -> KTP -> email -> name
+      let existing = await prisma.employee.findFirst({ where: { odoo_id: String(emp.id) } })
+      if (!existing && odooBarcode) {
+        existing = await prisma.employee.findFirst({ where: { nik: odooBarcode } })
+      }
+      if (!existing && empKtp && empKtp !== "0") {
+        existing = await prisma.employee.findFirst({ where: { ktp: empKtp } })
+      }
+      if (!existing && email && email !== "0" && email.includes("@")) {
+        existing = await prisma.employee.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } }
+        })
+      }
+      if (!existing && empName) {
+        existing = await prisma.employee.findFirst({
+          where: { name: { equals: empName, mode: "insensitive" } }
+        })
+      }
 
       if (existing) {
-        await prisma.employee.update({ where: { id: existing.id }, data: empData })
+        const updateData = { ...empData }
+        if (odooBarcode && odooBarcode !== existing.nik) {
+          const nikTaken = await prisma.employee.findFirst({
+            where: { nik: odooBarcode, id: { not: existing.id } },
+            select: { id: true }
+          })
+          if (!nikTaken) {
+            updateData.nik = odooBarcode
+          } else {
+            console.warn(`[Odoo Sync] Barcode/NIK ${odooBarcode} already used by employee ${nikTaken.id}; keeping ${existing.nik} for ${existing.id}`)
+          }
+        }
+        await prisma.employee.update({ where: { id: existing.id }, data: updateData })
         updated++
         
         const hasUser = await prisma.user.findFirst({ where: { employeeId: existing.id } })
         if (!hasUser) {
-          const nik = existing.nik || `ODOO-${emp.id}`
+          const nik = updateData.nik || existing.nik || `ODOO-${emp.id}`
           const userResult = await tryCreateUser(existing.id, nik, emp.name, emp.work_email, emp.id, resolvedRole, deptName, empData.position)
           if (userResult.created) {
             usersCreated++
@@ -470,7 +503,14 @@ export async function GET(request) {
       } else {
         const maxId = await prisma.employee.aggregate({ _max: { id: true } })
         const newId = (maxId._max?.id || 200000) + 1
-        const nik = `ODOO-${emp.id}`
+        let nik = odooBarcode || `ODOO-${emp.id}`
+        if (odooBarcode) {
+          const nikTaken = await prisma.employee.findFirst({ where: { nik: odooBarcode }, select: { id: true } })
+          if (nikTaken) {
+            console.warn(`[Odoo Sync] Barcode/NIK ${odooBarcode} already used by employee ${nikTaken.id}; using fallback ODOO-${emp.id}`)
+            nik = `ODOO-${emp.id}`
+          }
+        }
         
         await prisma.employee.create({ 
           data: { 
