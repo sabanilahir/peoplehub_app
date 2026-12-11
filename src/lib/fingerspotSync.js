@@ -16,7 +16,7 @@ export async function getFingerspotSettings() {
         deviceSn: 'FSPOT-GUDANG-01',
         deviceName: 'Mesin Fingerspot Gudang',
         syncEnabled: true,
-        simulationMode: true,
+        simulationMode: false,
         autoSyncInterval: 30,
         cronSecret: 'san_fingerspot_cron_key_2026',
         lastSyncStatus: 'NO_DATA',
@@ -326,6 +326,17 @@ export async function fetchFingerspotAttLog({
       }
 
       const result = await res.json()
+      if (result && result.success === false) {
+        const errCode = result.error_code ? `[${result.error_code}] ` : ''
+        const errMsg = result.message || result.error || 'Permintaan ditolak oleh Fingerspot Cloud'
+        return {
+          success: false,
+          deviceId: device?.id || null,
+          deviceName: activeDeviceName,
+          error: `Fingerspot Cloud ${activeDeviceName}: ${errCode}${errMsg}`,
+          data: [],
+        }
+      }
       if (result.message) lastApiMessage = result.message
       const chunkRows = Array.isArray(result) ? result : result.data || []
       rawData.push(...chunkRows)

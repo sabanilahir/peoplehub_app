@@ -49,6 +49,25 @@ export async function POST(req) {
     const rawLogs = fetchResult.allLogs || []
 
     if (rawLogs.length === 0) {
+      const failedDevice = (fetchResult.deviceResults || []).find((d) => d.status === 'ERROR' || d.error)
+      if (failedDevice) {
+        const errMsg = failedDevice.error || failedDevice.message || 'Gagal mengambil data dari API Fingerspot.'
+        await updateFingerspotSettings({
+          lastSyncAt: new Date(),
+          lastSyncStatus: 'ERROR',
+          lastSyncMessage: errMsg,
+          lastSyncCount: 0,
+        })
+        return NextResponse.json({
+          success: false,
+          status: 'ERROR',
+          error: errMsg,
+          totalFetched: 0,
+          savedCount: 0,
+          deviceResults: fetchResult.deviceResults,
+        })
+      }
+
       const summaryMsg = `Tidak ada log scan baru pada periode ${startDate} s/d ${endDate} dari ${fetchResult.deviceResults.length} perangkat.`
       await updateFingerspotSettings({
         lastSyncAt: new Date(),

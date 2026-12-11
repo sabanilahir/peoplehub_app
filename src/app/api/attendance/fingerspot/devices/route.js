@@ -74,6 +74,14 @@ export async function POST(req) {
         }
 
         const data = await res.json()
+        if (data && data.success === false) {
+          const errCode = data.error_code ? `[${data.error_code}] ` : ''
+          return NextResponse.json({
+            success: false,
+            error: `Fingerspot Cloud menolak permintaan: ${errCode}${data.message || data.error || 'Error tidak diketahui'}`,
+            details: data,
+          })
+        }
         return NextResponse.json({
           success: true,
           message: `✅ Berhasil terhubung ke Fingerspot Cloud untuk perangkat "${deviceName || cloudId}"!`,
