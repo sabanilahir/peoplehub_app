@@ -125,6 +125,58 @@ export async function deleteFingerspotDevice(id) {
   })
 }
 
+function parseIsoDateUtc(dateStr) {
+  const [y, m, d] = String(dateStr || '').split('-').map(Number)
+  if (!y || !m || !d) return null
+  return new Date(Date.UTC(y, m - 1, d))
+}
+
+function formatUtcDate(d) {
+  return d.toISOString().split('T')[0]
+}
+
+function buildDateRangeList(startDate, endDate, { skipSundays = true, maxDays = 45 } = {}) {
+  const todayStr = new Date().toISOString().split('T')[0]
+  const sStr = startDate || todayStr
+  const eStr = endDate || sStr
+  if (sStr === eStr) return [sStr]
+
+  const start = parseIsoDateUtc(sStr)
+  const end = parseIsoDateUtc(eStr)
+  if (!start || !end || start > end) return [sStr]
+
+  const list = []
+  const cur = new Date(start.getTime())
+  while (cur <= end && list.length < maxDays) {
+    if (!skipSundays || cur.getUTCDay() !== 0) {
+      list.push(formatUtcDate(cur))
+    }
+    cur.setUTCDate(cur.getUTCDate() + 1)
+  }
+  return list.length > 0 ? list : [sStr]
+}
+
+function chunkDateRange(startDate, endDate, chunkDays = 5) {
+  const todayStr = new Date().toISOString().split('T')[0]
+  const sStr = startDate || todayStr
+  const eStr = endDate || sStr
+  const start = parseIsoDateUtc(sStr)
+  const end = parseIsoDateUtc(eStr)
+  if (!start || !end || start > end) return [{ start: sStr, end: eStr }]
+
+  const chunks = []
+  const cur = new Date(start.getTime())
+  while (cur <= end) {
+    const chunkEnd = new Date(cur.getTime())
+    chunkEnd.setUTCDate(chunkEnd.getUTCDate() + chunkDays - 1)
+    if (chunkEnd > end) chunkEnd.setTime(end.getTime())
+    chunks.push({ start: formatUtcDate(cur), end: formatUtcDate(chunkEnd) })
+    cur.setTime(chunkEnd.getTime())
+    cur.setUTCDate(cur.getUTCDate() + 1)
+  }
+  return chunks
+}
+
 /**
  * Memanggil API Fingerspot.iO Cloud untuk mengambil log scan presensi dari 1 perangkat spesifik
  */
@@ -161,7 +213,7 @@ export async function fetchFingerspotAttLog({
 
   // 2. Jika mode simulasi aktif (atau dipaksa via parameter)
   if (isSimulation) {
-    const targetDate = startDate || new Date().toISOString().split('T')[0]
+    const targetDates = buildDateRangeList(startDate, endDate, { skipSundays: true, maxDays: 45 })
     const emps = await prisma.employee.findMany({
       where: {
         OR: [
@@ -174,93 +226,110 @@ export async function fetchFingerspotAttLog({
       take: 20,
     })
 
+    const now = new Date()
+    const todayIso = now.toISOString().split('T')[0]
     const mockLogs = []
-    emps.forEach((emp, idx) => {
-      let inH = 8
-      let inM = (idx * 3) % 25 // 08:00 s/d 08:24
-      if (idx === 3) {
-        inH = 8
-        inM = 45 // Late >20 min
-      } else if (idx === 5) {
-        inH = 7
-        inM = 55 // On time
-      }
-      const inTimeStr = `${String(inH).padStart(2, '0')}:${String(inM).padStart(2, '0')}:15`
-      const outTimeStr = '17:05:30'
 
-      // Log Check-In
-      mockLogs.push({
-        pin: String(emp.id),
-        scan_date: `${targetDate} ${inTimeStr}`,
-        status_scan: 1,
-        verify: 1,
-        sn: activeDeviceSn || 'FSPOT-01',
-        deviceName: activeDeviceName,
-        deviceId: device?.id || null,
-        locationLabel: activeLocation,
-      })
+    targetDates.forEach((targetDate, dayIdx) => {
+      const isPastOrEvening = targetDate < todayIso || now.getHours() >= 17
+      emps.forEach((emp, idx) => {
+        let inH = 8
+        let inM = ((idx + dayIdx) * 3) % 25 // 08:00 s/d 08:24
+        if ((idx + dayIdx) % 7 === 3) {
+          inH = 8
+          inM = 45 // Late >20 min
+        } else if ((idx + dayIdx) % 5 === 0) {
+          inH = 7
+          inM = 55 // On time
+        }
+        const inTimeStr = `${String(inH).padStart(2, '0')}:${String(inM).padStart(2, '0')}:15`
+        const outTimeStr = '17:05:30'
 
-      // Log Check-Out (jika sore / tanggal lampau)
-      const now = new Date()
-      const isPastOrEvening = targetDate < now.toISOString().split('T')[0] || now.getHours() >= 17
-      if (isPastOrEvening) {
+        // Log Check-In
         mockLogs.push({
           pin: String(emp.id),
-          scan_date: `${targetDate} ${outTimeStr}`,
-          status_scan: 2,
+          scan_date: `${targetDate} ${inTimeStr}`,
+          status_scan: 1,
           verify: 1,
           sn: activeDeviceSn || 'FSPOT-01',
           deviceName: activeDeviceName,
           deviceId: device?.id || null,
           locationLabel: activeLocation,
         })
-      }
+
+        // Log Check-Out (jika sore / tanggal lampau)
+        if (isPastOrEvening) {
+          mockLogs.push({
+            pin: String(emp.id),
+            scan_date: `${targetDate} ${outTimeStr}`,
+            status_scan: 2,
+            verify: 1,
+            sn: activeDeviceSn || 'FSPOT-01',
+            deviceName: activeDeviceName,
+            deviceId: device?.id || null,
+            locationLabel: activeLocation,
+          })
+        }
+      })
     })
+
+    const rangeLabel = targetDates.length > 1
+      ? `${targetDates[0]} s/d ${targetDates[targetDates.length - 1]}`
+      : targetDates[0]
 
     return {
       success: true,
       isMock: true,
       deviceId: device?.id || null,
       deviceName: activeDeviceName,
-      message: `[Simulasi ${activeDeviceName}] ${mockLogs.length} scan log dihasilkan untuk ${emps.length} karyawan`,
+      message: `[Simulasi ${activeDeviceName}] ${mockLogs.length} scan log (${targetDates.length} hari kerja: ${rangeLabel}) untuk ${emps.length} karyawan`,
       data: mockLogs,
     }
   }
 
-  // 3. Panggilan Riil ke Fingerspot.iO Cloud API
+  // 3. Panggilan Riil ke Fingerspot.iO Cloud API (di-chunk per 5 hari agar aman untuk rentang panjang)
   try {
     const endpoint = `${activeApiUrl}/get_attlog`
-    const payload = {
-      cloud_id: activeCloudId,
-      start_date: startDate,
-      end_date: endDate || startDate,
-    }
-    if (activeDeviceSn) {
-      payload.device_sn = activeDeviceSn
-    }
+    const chunks = chunkDateRange(startDate, endDate, 5)
+    const rawData = []
+    let lastApiMessage = ''
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${activeApiToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    })
-
-    if (!res.ok) {
-      const errText = await res.text()
-      return {
-        success: false,
-        deviceId: device?.id || null,
-        deviceName: activeDeviceName,
-        error: `Gagal memanggil API Fingerspot ${activeDeviceName} (HTTP ${res.status}): ${errText}`,
-        data: [],
+    for (const chunk of chunks) {
+      const payload = {
+        trans_id: `${Date.now()}`,
+        cloud_id: activeCloudId,
+        start_date: chunk.start,
+        end_date: chunk.end,
       }
-    }
+      if (activeDeviceSn) {
+        payload.device_sn = activeDeviceSn
+      }
 
-    const result = await res.json()
-    const rawData = Array.isArray(result) ? result : result.data || []
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${activeApiToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      })
+
+      if (!res.ok) {
+        const errText = await res.text()
+        return {
+          success: false,
+          deviceId: device?.id || null,
+          deviceName: activeDeviceName,
+          error: `Gagal memanggil API Fingerspot ${activeDeviceName} (${chunk.start}..${chunk.end}, HTTP ${res.status}): ${errText}`,
+          data: [],
+        }
+      }
+
+      const result = await res.json()
+      if (result.message) lastApiMessage = result.message
+      const chunkRows = Array.isArray(result) ? result : result.data || []
+      rawData.push(...chunkRows)
+    }
 
     // Pasang metadata perangkat ke setiap log
     const enrichedLogs = rawData.map((item) => ({
@@ -276,7 +345,7 @@ export async function fetchFingerspotAttLog({
       isMock: false,
       deviceId: device?.id || null,
       deviceName: activeDeviceName,
-      message: result.message || `Berhasil mengambil ${enrichedLogs.length} scan log dari ${activeDeviceName}`,
+      message: lastApiMessage || `Berhasil mengambil ${enrichedLogs.length} scan log dari ${activeDeviceName}`,
       data: enrichedLogs,
     }
   } catch (err) {

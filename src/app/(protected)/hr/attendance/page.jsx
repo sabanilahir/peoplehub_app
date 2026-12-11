@@ -322,6 +322,19 @@ export default function HRAttendancePage() {
   const [syncEndDate, setSyncEndDate] = useState(todayStr())
   const [isSyncingFingerspot, setIsSyncingFingerspot] = useState(false)
   const [syncResultMsg, setSyncResultMsg] = useState(null)
+  const [fingerspotSimMode, setFingerspotSimMode] = useState(null)
+
+  useEffect(() => {
+    if (!syncModalOpen) return
+    fetch('/api/attendance/fingerspot/settings')
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.settings) {
+          setFingerspotSimMode(Boolean(j.settings.simulationMode))
+        }
+      })
+      .catch(() => {})
+  }, [syncModalOpen])
 
   const handleExecuteFingerspotSync = async () => {
     try {
@@ -354,9 +367,10 @@ export default function HRAttendancePage() {
 
       const data = await res.json()
       if (data.success) {
+        const modeTag = data.isMock ? ' [Mode Simulasi]' : ' [Live API]'
         setSyncResultMsg({
           type: 'success',
-          text: `✅ ${data.message}`,
+          text: `✅${modeTag} ${data.message} (${start} s/d ${end})`,
         })
         setDateFrom(start)
         setDateTo(end)
@@ -3067,10 +3081,24 @@ export default function HRAttendancePage() {
               {/* Target Location Banner */}
               <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl text-amber-900 flex items-start gap-2.5">
                 <span className="text-base">🏢</span>
-                <div>
-                  <div className="font-bold">Target Lokasi: Gudang (Fullfilment & Supplychain)</div>
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="font-bold">Target Lokasi: Gudang (Fullfilment & Supplychain)</div>
+                    {fingerspotSimMode !== null && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          fingerspotSimMode
+                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {fingerspotSimMode ? '🧪 Mode Simulasi UAT' : '📡 Live Fingerspot.IO'}
+                      </span>
+                    )}
+                  </div>
                   <div className="text-[11px] text-amber-700 mt-0.5 leading-relaxed">
                     Data scan akan otomatis dikelompokkan menjadi jam masuk dan jam pulang, dicocokkan dengan PIN/NIK karyawan gudang, serta dihitung denda keterlambatannya secara otomatis.
+                    {fingerspotSimMode && ' (Mode Simulasi menghasilkan data Senin–Sabtu pada rentang tanggal yang dipilih.)'}
                   </div>
                 </div>
               </div>
