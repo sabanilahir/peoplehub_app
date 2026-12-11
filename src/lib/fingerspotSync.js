@@ -156,7 +156,7 @@ function buildDateRangeList(startDate, endDate, { skipSundays = true, maxDays = 
   return list.length > 0 ? list : [sStr]
 }
 
-function chunkDateRange(startDate, endDate, chunkDays = 5) {
+function chunkDateRange(startDate, endDate, chunkDays = 2) {
   const todayStr = new Date().toISOString().split('T')[0]
   const sStr = startDate || todayStr
   const eStr = endDate || sStr
@@ -290,7 +290,7 @@ export async function fetchFingerspotAttLog({
   // 3. Panggilan Riil ke Fingerspot.iO Cloud API (di-chunk per 5 hari agar aman untuk rentang panjang)
   try {
     const endpoint = `${activeApiUrl}/get_attlog`
-    const chunks = chunkDateRange(startDate, endDate, 5)
+    const chunks = chunkDateRange(startDate, endDate, 2)
     const rawData = []
     let lastApiMessage = ''
 

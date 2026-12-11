@@ -48,6 +48,7 @@ export async function POST(req) {
         const testUrl = `${(apiUrl || 'https://developer.fingerspot.io/api').replace(/\/+$/, '')}/get_attlog`
         const todayStr = new Date().toISOString().split('T')[0]
         const reqBody = {
+          trans_id: String(Date.now()),
           cloud_id: cloudId,
           start_date: todayStr,
           end_date: todayStr,
