@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import * as XLSX from 'xlsx'
 import { normalizeFingerspotRows, generateFingerspotTemplate } from '@/lib/fingerspotExcelParser'
+import { parseFingerspotFia } from '@/lib/fingerspotFiaParser'
 import { useAttendanceStore, todayStr } from '@/store/attendanceStore'
 import { useEmployeeStore } from '@/store/employeeStore'
 import { useStructureStore } from '@/store/structureStore'
@@ -393,17 +394,71 @@ export default function HRAttendancePage() {
     }
   }
 
-  // Fingerspot Excel/CSV Upload Modal State & Handlers
+  // Fingerspot Excel / CSV / .fia Upload & Pre-Merge Summary Modal State & Handlers
   const [uploadModalOpen, setUploadModalOpen] = useState(false)
   const [uploadFile, setUploadFile] = useState(null)
-  const [uploadParsedRows, setUploadParsedRows] = useState([])
   const [uploadNormalizedLogs, setUploadNormalizedLogs] = useState([])
-  const [uploadFormatType, setUploadFormatType] = useState('raw_log') // 'raw_log' | 'daily_summary'
-  const [uploadMatchedCount, setUploadMatchedCount] = useState(0)
-  const [uploadUnmatchedCount, setUploadUnmatchedCount] = useState(0)
+  const [uploadFormatType, setUploadFormatType] = useState('raw_log') // 'raw_log' | 'daily_summary' | 'fia'
+  const [registeredDevices, setRegisteredDevices] = useState([])
+  const [loadingRegisteredDevices, setLoadingRegisteredDevices] = useState(false)
+  const [uploadSelectedSns, setUploadSelectedSns] = useState(null)
+  const [uploadMergePreview, setUploadMergePreview] = useState(null)
+  const [uploadPreviewLoading, setUploadPreviewLoading] = useState(false)
+  const [uploadSummaryTab, setUploadSummaryTab] = useState('employees') // 'employees' | 'daily' | 'mapping'
+  const [uploadPinMappings, setUploadPinMappings] = useState({})
+  const [uploadSavePinMappings, setUploadSavePinMappings] = useState(true)
   const [uploadProcessing, setUploadProcessing] = useState(false)
   const [uploadResult, setUploadResult] = useState(null)
   const [uploadErrors, setUploadErrors] = useState([])
+
+  const loadRegisteredGudangDevices = async () => {
+    try {
+      setLoadingRegisteredDevices(true)
+      const res = await fetch('/api/attendance/fingerspot/devices')
+      const data = await res.json()
+      if (data.success && Array.isArray(data.data)) {
+        setRegisteredDevices(data.data)
+        return data.data
+      }
+    } catch (err) {
+      console.error('Error loading registered Fingerspot devices:', err)
+    } finally {
+      setLoadingRegisteredDevices(false)
+    }
+    return []
+  }
+
+  const refreshMergePreview = async (logs, selectedSns, pinMappings, fileName) => {
+    if (!Array.isArray(logs) || logs.length === 0) {
+      setUploadMergePreview(null)
+      return
+    }
+    try {
+      setUploadPreviewLoading(true)
+      const res = await fetch('/api/attendance/fingerspot/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'preview',
+          logs,
+          selectedSns,
+          pinMappings,
+          fileName: fileName || uploadFile?.name || 'upload_fingerspot',
+        }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        setUploadMergePreview(data)
+      } else {
+        setUploadErrors([data.error || 'Gagal menghitung summary merge presensi.'])
+      }
+    } catch (err) {
+      console.error('Error computing merge preview:', err)
+      setUploadErrors([`Gagal menghitung summary merge: ${err.message}`])
+    } finally {
+      setUploadPreviewLoading(false)
+    }
+  }
 
   const handleSelectUploadFile = async (e) => {
     const file = e.target.files?.[0]
@@ -411,69 +466,116 @@ export default function HRAttendancePage() {
     setUploadFile(file)
     setUploadErrors([])
     setUploadResult(null)
+    setUploadMergePreview(null)
+    setUploadPinMappings({})
+    setUploadSummaryTab('employees')
 
     try {
-      const data = await file.arrayBuffer()
-      const wb = XLSX.read(data, { type: 'array', cellDates: false, raw: false, dateNF: 'yyyy-mm-dd hh:mm:ss' })
-      const firstSheetName = wb.SheetNames[0]
-      const ws = wb.Sheets[firstSheetName]
-      const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false })
+      // Pastikan daftar mesin Gudang terdaftar sudah termuat
+      const devicesList =
+        registeredDevices.length > 0 ? registeredDevices : await loadRegisteredGudangDevices()
 
-      if (rows.length === 0) {
-        setUploadErrors(['File Excel/CSV tidak memiliki baris data atau kosong.'])
-        return
+      let normalized = []
+      const isFiaFile = /\.fia$/i.test(file.name)
+
+      if (isFiaFile) {
+        const rawText = await file.text()
+        const parsedFia = parseFingerspotFia(rawText)
+        if (!parsedFia.success) {
+          setUploadErrors([parsedFia.error || 'Format file .fia tidak valid atau kosong.'])
+          return
+        }
+        normalized = parsedFia.logs
+        setUploadFormatType('fia')
+      } else {
+        const data = await file.arrayBuffer()
+        const wb = XLSX.read(data, { type: 'array', cellDates: false, raw: false, dateNF: 'yyyy-mm-dd hh:mm:ss' })
+        const firstSheetName = wb.SheetNames[0]
+        const ws = wb.Sheets[firstSheetName]
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false })
+
+        if (rows.length === 0) {
+          setUploadErrors(['File Excel/CSV tidak memiliki baris data atau kosong.'])
+          return
+        }
+
+        const sample = rows[0]
+        const hasInOrOut = Object.keys(sample).some((k) =>
+          /jam\s*masuk|jam\s*pulang|check\s*in|check\s*out|masuk|pulang/i.test(k)
+        )
+        setUploadFormatType(hasInOrOut ? 'daily_summary' : 'raw_log')
+        normalized = normalizeFingerspotRows(rows)
       }
 
-      setUploadParsedRows(rows)
-
-      // Cek apakah format rekap harian atau log scan
-      const sample = rows[0]
-      const hasInOrOut = Object.keys(sample).some((k) =>
-        /jam\s*masuk|jam\s*pulang|check\s*in|check\s*out|masuk|pulang/i.test(k)
-      )
-      setUploadFormatType(hasInOrOut ? 'daily_summary' : 'raw_log')
-
-      // Normalisasi
-      const normalized = normalizeFingerspotRows(rows)
       setUploadNormalizedLogs(normalized)
 
       if (normalized.length === 0) {
         setUploadErrors([
-          'Format kolom tidak dikenali. Pastikan file memiliki kolom PIN / NIK dan Tanggal/Waktu scan.',
+          'Format kolom tidak dikenali. Pastikan file .fia / Excel / CSV memiliki kolom PIN / NIK dan Waktu scan.',
         ])
         return
       }
 
-      // Hitung kecocokan karyawan dengan employeeStore
-      const matchedSet = new Set()
-      const unmatchedSet = new Set()
+      // Default pilih SN mesin Gudang yang sudah didaftarkan & aktif (jika ada di dalam file)
+      const registeredKeys = new Set()
+      devicesList
+        .filter((d) => d.isActive)
+        .forEach((d) => {
+          if (d.cloudId) registeredKeys.add(String(d.cloudId).trim().toUpperCase())
+          if (d.deviceSn) registeredKeys.add(String(d.deviceSn).trim().toUpperCase())
+        })
 
-      normalized.forEach((log) => {
-        const pin = String(log.pin).trim().toLowerCase()
-        const found = employees.find(
-          (emp) =>
-            String(emp.id) === pin ||
-            (emp.nik && String(emp.nik).trim().toLowerCase() === pin) ||
-            (log.name && emp.name && emp.name.toLowerCase().includes(log.name.toLowerCase()))
-        )
-        if (found) {
-          matchedSet.add(pin)
-        } else {
-          unmatchedSet.add(pin)
-        }
-      })
+      const fileSns = Array.from(
+        new Set(normalized.map((l) => String(l.sn || l.device_sn || '').trim()).filter(Boolean))
+      )
+      const matchedRegisteredSns = fileSns.filter((sn) => registeredKeys.has(sn.toUpperCase()))
+      const initialSelectedSns = matchedRegisteredSns.length > 0 ? matchedRegisteredSns : fileSns
 
-      setUploadMatchedCount(matchedSet.size)
-      setUploadUnmatchedCount(unmatchedSet.size)
+      setUploadSelectedSns(initialSelectedSns)
+      await refreshMergePreview(normalized, initialSelectedSns, {}, file.name)
     } catch (err) {
       console.error('Error reading upload file:', err)
       setUploadErrors([`Gagal membaca file: ${err.message}`])
     }
   }
 
+  const handleToggleUploadSn = async (sn) => {
+    const current = Array.isArray(uploadSelectedSns) ? uploadSelectedSns : []
+    const exists = current.some((s) => s.toUpperCase() === sn.toUpperCase())
+    const next = exists ? current.filter((s) => s.toUpperCase() !== sn.toUpperCase()) : [...current, sn]
+    setUploadSelectedSns(next)
+    await refreshMergePreview(uploadNormalizedLogs, next, uploadPinMappings, uploadFile?.name)
+  }
+
+  const handleSelectSnPreset = async (preset) => {
+    if (!uploadMergePreview?.deviceSummary) return
+    const withData = uploadMergePreview.deviceSummary.filter((d) => d.totalScans > 0)
+    const next =
+      preset === 'registered'
+        ? withData.filter((d) => d.isRegistered).map((d) => d.sn)
+        : withData.map((d) => d.sn)
+    setUploadSelectedSns(next)
+    await refreshMergePreview(uploadNormalizedLogs, next, uploadPinMappings, uploadFile?.name)
+  }
+
+  const handleUpdatePinMapping = async (pin, empId) => {
+    const nextMappings = { ...uploadPinMappings }
+    if (!empId) {
+      delete nextMappings[pin]
+    } else {
+      nextMappings[pin] = Number(empId)
+    }
+    setUploadPinMappings(nextMappings)
+    await refreshMergePreview(uploadNormalizedLogs, uploadSelectedSns, nextMappings, uploadFile?.name)
+  }
+
   const handleExecuteUploadFingerspot = async () => {
     if (!uploadNormalizedLogs || uploadNormalizedLogs.length === 0) {
       alert('Tidak ada log scan valid untuk diproses.')
+      return
+    }
+    if (!uploadSelectedSns || uploadSelectedSns.length === 0) {
+      alert('Pilih minimal satu mesin / SN untuk di-merge ke absensi.')
       return
     }
 
@@ -483,8 +585,12 @@ export default function HRAttendancePage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mode: 'commit',
           logs: uploadNormalizedLogs,
-          fileName: uploadFile?.name || 'export_fingerspot.xlsx',
+          selectedSns: uploadSelectedSns,
+          pinMappings: uploadPinMappings,
+          savePinMappings: uploadSavePinMappings,
+          fileName: uploadFile?.name || 'export_fingerspot.fia',
         }),
       })
 
@@ -497,10 +603,11 @@ export default function HRAttendancePage() {
         })
         setActionMsg({
           type: 'success',
-          text: `✅ Berhasil memproses ${data.savedCount} presensi gudang dari file "${uploadFile?.name}".`,
+          text: `✅ Berhasil merge ${data.savedCount} presensi (${data.createdCount} baru, ${data.mergedUpdatedCount} digabung) dari "${uploadFile?.name}".`,
         })
         setIsFilterApplied(true)
         setSelectedSource('fingerspot')
+        await refreshMergePreview(uploadNormalizedLogs, uploadSelectedSns, uploadPinMappings, uploadFile?.name)
         fetchFilteredRecords(dateFrom, dateTo)
       } else {
         setUploadResult({
@@ -1461,16 +1568,19 @@ export default function HRAttendancePage() {
               onClick={() => {
                 setUploadModalOpen(true)
                 setUploadFile(null)
-                setUploadParsedRows([])
                 setUploadNormalizedLogs([])
+                setUploadSelectedSns(null)
+                setUploadMergePreview(null)
+                setUploadPinMappings({})
                 setUploadResult(null)
                 setUploadErrors([])
+                loadRegisteredGudangDevices()
               }}
               className="flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition shadow-sm cursor-pointer"
-              title="Unggah file export Excel (.xlsx, .xls) atau CSV dari mesin Fingerspot Gudang"
+              title="Unggah file export Fingerspot (.fia, Excel, atau CSV) dan lihat summary sebelum merge"
             >
               <Icon e="📤" size={14} />
-              <span>Upload Excel</span>
+              <span>Upload .fia / Excel</span>
             </button>
             <button
               type="button"
@@ -3225,20 +3335,20 @@ export default function HRAttendancePage() {
         </div>
       )}
 
-      {/* ── Modal Dialog: Upload Excel / CSV Fingerspot Gudang ── */}
+      {/* ── Modal Dialog: Upload .fia / Excel & Summary Sebelum Merge ── */}
       {uploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-8">
+          <div className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-6">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 bg-teal-50/50">
               <div className="flex items-center gap-2.5">
                 <span className="p-2 bg-teal-100 text-teal-800 rounded-xl text-base">📤</span>
                 <div>
                   <h3 className="font-bold text-gray-900 text-sm">
-                    Upload File Export Fingerspot (Lokasi Gudang)
+                    Upload &amp; Summary Merge Absensi Fingerspot (.fia / Excel / CSV)
                   </h3>
                   <p className="text-[11px] text-gray-500 mt-0.5">
-                    Impor log scan absensi biometrik karyawan gudang dari file Excel (.xlsx, .xls) atau CSV
+                    Ambil daftar mesin Gudang terdaftar, tinjau summary before-after, lalu merge aman ke tabel Absensi
                   </p>
                 </div>
               </div>
@@ -3252,15 +3362,55 @@ export default function HRAttendancePage() {
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+            <div className="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+              {/* Daftar Mesin Gudang yang Sudah Didaftarkan */}
+              <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-xl">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                    <span>🏭</span>
+                    <span>Mesin Gudang Terdaftar di Sistem (FingerspotDevice)</span>
+                  </div>
+                  <span className="text-[10px] text-emerald-700 font-semibold">
+                    {loadingRegisteredDevices
+                      ? 'Memuat daftar mesin...'
+                      : `${registeredDevices.filter((d) => d.isActive).length} mesin aktif`}
+                  </span>
+                </div>
+                {registeredDevices.length === 0 && !loadingRegisteredDevices ? (
+                  <p className="text-[11px] text-amber-700">
+                    Belum ada mesin Fingerspot terdaftar. Anda dapat menambahkannya di Pengaturan Lokasi Kerja.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {registeredDevices.map((dev) => (
+                      <div
+                        key={dev.id}
+                        className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                          dev.isActive
+                            ? 'bg-white border-emerald-300 text-emerald-900'
+                            : 'bg-gray-50 border-gray-200 text-gray-500'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${dev.isActive ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+                        <span className="font-bold">{dev.deviceName}</span>
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 bg-emerald-50 text-emerald-800 rounded">
+                          {dev.cloudId || dev.deviceSn}
+                        </span>
+                        <span className="text-[10px] text-gray-500">({dev.locationLabel || 'Gudang'})</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Petunjuk & Unduh Template */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-blue-50/60 rounded-xl border border-blue-100 text-xs">
                 <div>
                   <div className="font-bold text-blue-900 flex items-center gap-1.5">
-                    <span>💡 Format Didukung: Log Scan &amp; Rekap Harian</span>
+                    <span>💡 Format Didukung: Ekspor Mesin (.fia), Excel (.xlsx), &amp; CSV</span>
                   </div>
                   <p className="text-blue-700 text-[11px] mt-0.5">
-                    Mendukung hasil export langsung dari mesin (Flashdisk) maupun software Fingerspot.
+                    File `.fia` (termasuk multi-SN) otomatis didekode &amp; dicocokkan dengan mesin Gudang terdaftar.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
@@ -3282,29 +3432,31 @@ export default function HRAttendancePage() {
               </div>
 
               {/* Upload Input Area */}
-              <div className="border-2 border-dashed border-gray-300 hover:border-teal-500 rounded-2xl p-6 text-center transition bg-gray-50/50 hover:bg-teal-50/20">
+              <div className="border-2 border-dashed border-gray-300 hover:border-teal-500 rounded-2xl p-5 text-center transition bg-gray-50/50 hover:bg-teal-50/20">
                 <input
                   type="file"
                   id="fingerspot-file-input"
-                  accept=".xlsx, .xls, .csv, .txt"
+                  accept=".fia, .xlsx, .xls, .csv, .txt"
                   onChange={handleSelectUploadFile}
                   className="hidden"
                 />
                 <label
                   htmlFor="fingerspot-file-input"
-                  className="cursor-pointer flex flex-col items-center justify-center gap-2"
+                  className="cursor-pointer flex flex-col items-center justify-center gap-1.5"
                 >
-                  <span className="p-3 bg-white border border-gray-200 rounded-2xl text-2xl shadow-xs">
+                  <span className="p-2.5 bg-white border border-gray-200 rounded-2xl text-xl shadow-xs">
                     📂
                   </span>
                   <div>
                     <span className="font-bold text-xs text-teal-800 hover:underline">
-                      Klik untuk memilih file
+                      Klik untuk memilih file (.fia / Excel / CSV)
                     </span>{' '}
-                    <span className="text-xs text-gray-500">atau seret file ke sini</span>
+                    <span className="text-xs text-gray-500">
+                      {uploadFile ? `• Terpilih: ${uploadFile.name}` : ''}
+                    </span>
                   </div>
                   <p className="text-[10px] text-gray-400">
-                    Format: Excel (.xlsx, .xls) atau CSV (.csv, .txt) • Maksimal 10 MB
+                    Format: Fingerspot (.fia), Excel (.xlsx, .xls), atau CSV (.csv, .txt)
                   </p>
                 </label>
               </div>
@@ -3333,79 +3485,383 @@ export default function HRAttendancePage() {
                   <span>{uploadResult.text}</span>
                   {uploadResult.type === 'success' && (
                     <span className="text-[10px] bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded-full">
-                      Tersimpan di DB
+                      Merged ke DB
                     </span>
                   )}
                 </div>
               )}
 
-              {/* Pratinjau File yang Dipilih */}
-              {uploadFile && uploadNormalizedLogs.length > 0 && (
-                <div className="space-y-3 pt-2 border-t border-gray-100">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-xs text-gray-800 flex items-center gap-2">
-                        <span>📄 {uploadFile.name}</span>
-                        <span className="text-[10px] text-gray-400 font-normal">
-                          ({(uploadFile.size / 1024).toFixed(1)} KB)
-                        </span>
+              {/* Loading Summary Indicator */}
+              {uploadPreviewLoading && (
+                <div className="p-4 text-center text-xs text-teal-700 bg-teal-50/60 border border-teal-100 rounded-xl font-medium">
+                  ⏳ Menghitung summary data mesin terdaftar &amp; perbandingan data absensi DB...
+                </div>
+              )}
+
+              {/* Summary Data Sebelum Merge */}
+              {uploadFile && uploadNormalizedLogs.length > 0 && uploadMergePreview && (
+                <div className="space-y-4 pt-2 border-t border-gray-100">
+                  {/* Bagian 1: Ringkasan Per Mesin & Filter SN */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-xs text-gray-900">
+                          1. Filter Mesin Sumber Data ({uploadFormatType === 'fia' ? 'File .fia' : uploadFormatType === 'daily_summary' ? 'Rekap Harian' : 'Log Scan'})
+                        </div>
+                        <p className="text-[11px] text-gray-500">
+                          Secara default hanya SN mesin Gudang yang sudah didaftarkan yang dicentang untuk di-merge.
+                        </p>
                       </div>
-                      <p className="text-[11px] text-gray-500 mt-0.5">
-                        Tipe terdeteksi:{' '}
-                        <span className="font-semibold text-teal-700">
-                          {uploadFormatType === 'daily_summary'
-                            ? 'Format Rekap Harian (In / Out)'
-                            : 'Format Log Scan Mentah (AttLog)'}
-                        </span>
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSnPreset('registered')}
+                          className="px-2.5 py-1 text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg cursor-pointer"
+                        >
+                          Mesin Terdaftar Saja
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSnPreset('all')}
+                          className="px-2.5 py-1 text-[11px] font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 rounded-lg cursor-pointer"
+                        >
+                          Pilih Semua SN di File
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-1 bg-teal-50 border border-teal-200 text-teal-800 rounded-lg text-[11px] font-semibold">
-                        Total {uploadNormalizedLogs.length} Baris Scan
-                      </span>
-                      <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-[11px] font-semibold">
-                        ✓ {uploadMatchedCount} Karyawan Cocok
-                      </span>
-                      {uploadUnmatchedCount > 0 && (
-                        <span className="px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-[11px] font-semibold">
-                          ⚠️ {uploadUnmatchedCount} PIN Tidak Dikenal
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Cuplikan 5 Baris Pertama */}
-                  <div>
-                    <div className="text-[11px] font-semibold text-gray-600 mb-1.5">
-                      Pratinjau Data (5 Baris Pertama):
-                    </div>
-                    <div className="border border-gray-200 rounded-xl overflow-hidden shadow-2xs">
+                    <div className="border border-gray-200 rounded-xl overflow-hidden">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-200">
                           <tr>
-                            <th className="py-2 px-3">PIN / NIK</th>
-                            <th className="py-2 px-3">Nama (File)</th>
-                            <th className="py-2 px-3">Waktu Scan</th>
-                            <th className="py-2 px-3">SN Mesin</th>
+                            <th className="py-2 px-3 w-10">Pilih</th>
+                            <th className="py-2 px-3">Mesin / Nama</th>
+                            <th className="py-2 px-3">SN / Cloud ID</th>
+                            <th className="py-2 px-3">Status Pendaftaran</th>
+                            <th className="py-2 px-3 text-right">Scan</th>
+                            <th className="py-2 px-3 text-right">PIN Unik</th>
+                            <th className="py-2 px-3">Rentang Tanggal</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
-                          {uploadNormalizedLogs.slice(0, 5).map((row, idx) => (
-                            <tr key={idx} className="hover:bg-gray-50/60 font-mono text-[11px]">
-                              <td className="py-1.5 px-3 font-bold text-gray-900">{row.pin}</td>
-                              <td className="py-1.5 px-3 font-sans text-gray-700">{row.name || '—'}</td>
-                              <td className="py-1.5 px-3 text-teal-700">{row.scan_date}</td>
-                              <td className="py-1.5 px-3 text-gray-500">{row.sn || 'FSPOT-GUDANG-01'}</td>
-                            </tr>
-                          ))}
+                        <tbody className="divide-y divide-gray-100 text-[11px]">
+                          {(uploadMergePreview.deviceSummary || [])
+                            .filter((d) => d.totalScans > 0)
+                            .map((dev) => {
+                              const checked = (uploadSelectedSns || []).some(
+                                (s) => s.toUpperCase() === dev.sn.toUpperCase()
+                              )
+                              return (
+                                <tr key={dev.sn} className={checked ? 'bg-teal-50/30' : 'opacity-70'}>
+                                  <td className="py-2 px-3">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() => handleToggleUploadSn(dev.sn)}
+                                      className="rounded border-gray-300 text-teal-600 cursor-pointer"
+                                    />
+                                  </td>
+                                  <td className="py-2 px-3 font-semibold text-gray-900">{dev.deviceName}</td>
+                                  <td className="py-2 px-3 font-mono text-gray-700">{dev.sn}</td>
+                                  <td className="py-2 px-3">
+                                    {dev.isRegistered ? (
+                                      <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">
+                                        ✓ Terdaftar ({dev.locationLabel})
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full text-[10px] font-semibold">
+                                        Belum Didaftarkan
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono font-bold">{dev.totalScans}</td>
+                                  <td className="py-2 px-3 text-right font-mono">{dev.uniquePinsCount}</td>
+                                  <td className="py-2 px-3 text-gray-600">
+                                    {dev.dateMin && dev.dateMax ? `${dev.dateMin} s/d ${dev.dateMax}` : '—'}
+                                  </td>
+                                </tr>
+                              )
+                            })}
                         </tbody>
                       </table>
                     </div>
-                    {uploadNormalizedLogs.length > 5 && (
-                      <p className="text-[10px] text-gray-400 mt-1 italic text-right">
-                        ...dan {uploadNormalizedLogs.length - 5} baris data lainnya
-                      </p>
+                  </div>
+
+                  {/* Bagian 2: Kartu Statistik Summary Sebelum Merge */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div className="p-3 rounded-xl bg-teal-50 border border-teal-200">
+                      <div className="text-[10px] text-teal-700 font-semibold uppercase">Data Baru (Insert)</div>
+                      <div className="text-lg font-extrabold text-teal-900 mt-0.5">
+                        {uploadMergePreview.stats?.createCount || 0}
+                      </div>
+                      <div className="text-[10px] text-teal-700">entri harian baru</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+                      <div className="text-[10px] text-indigo-700 font-semibold uppercase">Merge Data DB</div>
+                      <div className="text-lg font-extrabold text-indigo-900 mt-0.5">
+                        {uploadMergePreview.stats?.mergeUpdateCount || 0}
+                      </div>
+                      <div className="text-[10px] text-indigo-700">gabung jam terpagi/akhir</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
+                      <div className="text-[10px] text-gray-600 font-semibold uppercase">Sudah Sama</div>
+                      <div className="text-lg font-extrabold text-gray-800 mt-0.5">
+                        {uploadMergePreview.stats?.unchangedCount || 0}
+                      </div>
+                      <div className="text-[10px] text-gray-500">tidak perlu ubah</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                      <div className="text-[10px] text-amber-800 font-semibold uppercase">PIN Belum Cocok</div>
+                      <div className="text-lg font-extrabold text-amber-900 mt-0.5">
+                        {uploadMergePreview.stats?.unmatchedPinsCount || 0}
+                      </div>
+                      <div className="text-[10px] text-amber-700">
+                        {uploadMergePreview.stats?.skippedUnmatchedCount || 0} hari ter-skip
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bagian 3: Tabs Detail Summary */}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-gray-200 pb-2 mb-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setUploadSummaryTab('employees')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                          uploadSummaryTab === 'employees'
+                            ? 'bg-teal-600 text-white'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        Ringkasan Per Karyawan ({uploadMergePreview.employeeSummary?.length || 0})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUploadSummaryTab('daily')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                          uploadSummaryTab === 'daily'
+                            ? 'bg-teal-600 text-white'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        Preview Merge Harian ({uploadMergePreview.dailyPreview?.length || 0})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUploadSummaryTab('mapping')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                          uploadSummaryTab === 'mapping'
+                            ? 'bg-amber-600 text-white'
+                            : (uploadMergePreview.unmatchedPins?.length || 0) > 0
+                            ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        Mapping PIN Belum Cocok ({uploadMergePreview.unmatchedPins?.length || 0})
+                      </button>
+                    </div>
+
+                    {/* Tab A: Ringkasan Per Karyawan */}
+                    {uploadSummaryTab === 'employees' && (
+                      <div className="border border-gray-200 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-200 sticky top-0">
+                            <tr>
+                              <th className="py-2 px-3">Karyawan</th>
+                              <th className="py-2 px-3">PIN Mesin</th>
+                              <th className="py-2 px-3">Mesin Asal</th>
+                              <th className="py-2 px-3 text-right">Hari</th>
+                              <th className="py-2 px-3 text-right">Scan</th>
+                              <th className="py-2 px-3">Status Merge</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100 text-[11px]">
+                            {(uploadMergePreview.employeeSummary || []).length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className="py-4 text-center text-gray-500">
+                                  Belum ada karyawan yang cocok pada SN terpilih. Cek tab Mapping PIN jika ada PIN belum cocok.
+                                </td>
+                              </tr>
+                            ) : (
+                              uploadMergePreview.employeeSummary.map((emp) => (
+                                <tr key={emp.empId} className="hover:bg-gray-50">
+                                  <td className="py-2 px-3">
+                                    <div className="font-bold text-gray-900">{emp.empName}</div>
+                                    <div className="text-[10px] text-gray-500">
+                                      NIK: {emp.empNik} • {emp.dept}
+                                    </div>
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-gray-700">{emp.pins.join(', ')}</td>
+                                  <td className="py-2 px-3 text-gray-600">{emp.devices.join(', ')}</td>
+                                  <td className="py-2 px-3 text-right font-bold">{emp.totalDays}</td>
+                                  <td className="py-2 px-3 text-right font-mono">{emp.totalScans}</td>
+                                  <td className="py-2 px-3 space-x-1">
+                                    {emp.createDays > 0 && (
+                                      <span className="px-1.5 py-0.5 bg-teal-100 text-teal-800 rounded text-[10px] font-semibold">
+                                        {emp.createDays} Baru
+                                      </span>
+                                    )}
+                                    {emp.mergeDays > 0 && (
+                                      <span className="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded text-[10px] font-semibold">
+                                        {emp.mergeDays} Merge
+                                      </span>
+                                    )}
+                                    {emp.unchangedDays > 0 && (
+                                      <span className="px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px]">
+                                        {emp.unchangedDays} Sama
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {/* Tab B: Preview Merge Harian Before -> After */}
+                    {uploadSummaryTab === 'daily' && (
+                      <div className="border border-gray-200 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-200 sticky top-0">
+                            <tr>
+                              <th className="py-2 px-3">Tanggal</th>
+                              <th className="py-2 px-3">Karyawan</th>
+                              <th className="py-2 px-3">DB Saat Ini</th>
+                              <th className="py-2 px-3">Scan File</th>
+                              <th className="py-2 px-3">Hasil Merge</th>
+                              <th className="py-2 px-3">Aksi</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100 text-[11px]">
+                            {(uploadMergePreview.dailyPreview || []).slice(0, 100).map((row) => (
+                              <tr key={`${row.empId}_${row.date}`} className="hover:bg-gray-50">
+                                <td className="py-1.5 px-3 font-mono text-gray-800">{row.date}</td>
+                                <td className="py-1.5 px-3">
+                                  <div className="font-semibold text-gray-900">{row.empName}</div>
+                                  <div className="text-[10px] text-gray-400">{row.devices.join(', ')}</div>
+                                </td>
+                                <td className="py-1.5 px-3 font-mono text-gray-500">
+                                  {row.existingCheckIn
+                                    ? `${row.existingCheckIn} – ${row.existingCheckOut || '—'}`
+                                    : 'Belum ada'}
+                                </td>
+                                <td className="py-1.5 px-3 font-mono text-teal-700">
+                                  {row.fileEarliest}
+                                  {row.fileLatest ? ` – ${row.fileLatest}` : ''} ({row.scansCount}x)
+                                </td>
+                                <td className="py-1.5 px-3 font-mono font-bold text-gray-900">
+                                  {row.mergedCheckIn} – {row.mergedCheckOut || '—'}{' '}
+                                  <span
+                                    className={`font-sans text-[10px] px-1.5 py-0.5 rounded ${
+                                      row.status === 'Late'
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-emerald-100 text-emerald-800'
+                                    }`}
+                                  >
+                                    {row.status}
+                                  </span>
+                                </td>
+                                <td className="py-1.5 px-3">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      row.actionType === 'CREATE'
+                                        ? 'bg-teal-100 text-teal-800'
+                                        : row.actionType === 'UNCHANGED'
+                                        ? 'bg-gray-100 text-gray-600'
+                                        : 'bg-indigo-100 text-indigo-800'
+                                    }`}
+                                  >
+                                    {row.actionType === 'CREATE'
+                                      ? 'Baru'
+                                      : row.actionType === 'MERGE_ADD_OUT'
+                                      ? 'Lengkapi Pulang'
+                                      : row.actionType === 'MERGE_UPDATE'
+                                      ? 'Merge Update'
+                                      : 'Sama'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {/* Tab C: Pemetaan PIN Belum Cocok */}
+                    {uploadSummaryTab === 'mapping' && (
+                      <div className="space-y-2.5">
+                        <label className="flex items-center gap-2 text-xs text-gray-700 font-medium">
+                          <input
+                            type="checkbox"
+                            checked={uploadSavePinMappings}
+                            onChange={(e) => setUploadSavePinMappings(e.target.checked)}
+                            className="rounded border-gray-300 text-teal-600"
+                          />
+                          <span>Simpan pemetaan PIN ke Master Karyawan (fingerspotPin) agar upload berikutnya otomatis cocok</span>
+                        </label>
+
+                        <div className="border border-gray-200 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-amber-50/70 text-gray-700 font-semibold border-b border-gray-200 sticky top-0">
+                              <tr>
+                                <th className="py-2 px-3">PIN</th>
+                                <th className="py-2 px-3">Nama di Mesin</th>
+                                <th className="py-2 px-3">Mesin</th>
+                                <th className="py-2 px-3 text-right">Scan</th>
+                                <th className="py-2 px-3">Petakan ke Karyawan PeopleHub</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 text-[11px]">
+                              {(uploadMergePreview.unmatchedPins || []).length === 0 ? (
+                                <tr>
+                                  <td colSpan={5} className="py-4 text-center text-emerald-700 font-semibold">
+                                    ✓ Semua PIN pada mesin terpilih sudah cocok dengan Master Karyawan!
+                                  </td>
+                                </tr>
+                              ) : (
+                                uploadMergePreview.unmatchedPins.map((u) => {
+                                  const topSuggest = u.suggestedEmployees?.[0]
+                                  return (
+                                    <tr key={`${u.pin}_${u.sn}`}>
+                                      <td className="py-2 px-3 font-mono font-bold text-gray-900">{u.pin}</td>
+                                      <td className="py-2 px-3 text-gray-800">{u.name || '—'}</td>
+                                      <td className="py-2 px-3 text-gray-500">{u.deviceName}</td>
+                                      <td className="py-2 px-3 text-right font-mono">{u.scanCount}</td>
+                                      <td className="py-2 px-3 space-y-1">
+                                        <div className="flex items-center gap-1.5">
+                                          <select
+                                            value={uploadPinMappings[u.pin] || ''}
+                                            onChange={(e) => handleUpdatePinMapping(u.pin, e.target.value)}
+                                            className="w-full px-2 py-1 border border-gray-300 rounded-lg text-[11px] bg-white"
+                                          >
+                                            <option value="">-- Skip / Belum Dipetakan --</option>
+                                            {employees.map((emp) => (
+                                              <option key={emp.id} value={emp.id}>
+                                                {emp.name} ({emp.nik})
+                                              </option>
+                                            ))}
+                                          </select>
+                                          {topSuggest && !uploadPinMappings[u.pin] && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleUpdatePinMapping(u.pin, topSuggest.id)}
+                                              className="px-2 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg text-[10px] font-semibold whitespace-nowrap cursor-pointer"
+                                              title={`Saran otomatis: ${topSuggest.name} (${topSuggest.nik})`}
+                                            >
+                                              Pakai: {topSuggest.name.split(' ')[0]}
+                                            </button>
+                                          )}
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )
+                                })
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -3424,19 +3880,29 @@ export default function HRAttendancePage() {
 
               <button
                 type="button"
-                disabled={uploadProcessing || uploadNormalizedLogs.length === 0}
+                disabled={
+                  uploadProcessing ||
+                  uploadPreviewLoading ||
+                  !uploadMergePreview ||
+                  ((uploadMergePreview.stats?.createCount || 0) + (uploadMergePreview.stats?.mergeUpdateCount || 0) === 0)
+                }
                 onClick={handleExecuteUploadFingerspot}
                 className="inline-flex items-center gap-2 px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 {uploadProcessing ? (
                   <>
                     <span className="animate-spin inline-block">⏳</span>
-                    <span>Memproses &amp; Menyimpan Presensi...</span>
+                    <span>Memproses Merge Presensi...</span>
                   </>
                 ) : (
                   <>
                     <span>💾</span>
-                    <span>Simpan Presensi Gudang ({uploadNormalizedLogs.length} Data)</span>
+                    <span>
+                      Merge &amp; Simpan ke Absensi (
+                      {(uploadMergePreview?.stats?.createCount || 0) +
+                        (uploadMergePreview?.stats?.mergeUpdateCount || 0)}{' '}
+                      Perubahan)
+                    </span>
                   </>
                 )}
               </button>

@@ -451,219 +451,757 @@ export async function fetchAllDeviceAttLogs({ startDate, endDate, forceMock = fa
 }
 
 /**
- * Memproses dan mengagregasi log scan mentah menjadi presensi harian karyawan,
- * melakukan resolusi konflik antar multi-device (check-in terpagi, check-out terlambat),
- * menghitung denda/keterlambatan, dan menyimpan ke DB Attendance.
+ * Mengekstrak bagian tanggal (YYYY-MM-DD) & jam (HH:MM) terstandardisasi dari timestamp scan.
  */
-export async function processFingerspotLogs(rawLogs = [], { sourceLabel = 'Mesin Fingerspot (API)' } = {}) {
-  if (!Array.isArray(rawLogs) || rawLogs.length === 0) {
-    return {
-      success: true,
-      totalFetched: 0,
-      processed: 0,
-      saved: 0,
-      errors: [],
-      message: 'Tidak ada log scan untuk diproses',
+function extractDateTimeParts(rawDateStr) {
+  const raw = String(rawDateStr || '').trim()
+  if (!raw) return null
+
+  let datePart = ''
+  let timePart = ''
+
+  if (raw.includes('T')) {
+    const parts = raw.split('T')
+    datePart = parts[0]
+    timePart = (parts[1] || '').slice(0, 5)
+  } else if (raw.includes(' ')) {
+    const parts = raw.split(/\s+/)
+    datePart = parts[0]
+    timePart = (parts[1] || '').slice(0, 5)
+  } else {
+    datePart = raw.slice(0, 10)
+  }
+
+  if (datePart.includes('/')) {
+    const segs = datePart.split('/')
+    if (segs[0]?.length <= 2 && segs[2]?.length === 4) {
+      datePart = `${segs[2]}-${segs[1].padStart(2, '0')}-${segs[0].padStart(2, '0')}`
     }
   }
 
-  // 1. Ambil seluruh master karyawan untuk pencocokan cerdas
-  const employees = await prisma.employee.findMany({
-    select: {
-      id: true,
-      nik: true,
-      name: true,
-      fingerspotPin: true,
-      location: true,
-      dept: true,
-      workLocationCode: true,
-    },
-  })
+  // Normalisasi format HH:MM (mis. '7:29' -> '07:29')
+  if (/^\d{1,2}:\d{2}/.test(timePart)) {
+    const [hh, mm] = timePart.split(':')
+    timePart = `${hh.padStart(2, '0')}:${mm.slice(0, 2)}`
+  }
 
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart) || !/^\d{2}:\d{2}$/.test(timePart)) {
+    return null
+  }
+  return { datePart, timePart }
+}
+
+/**
+ * Membangun peta lookup karyawan 5-tier (termasuk multi-PIN dipisah koma pada fingerspotPin).
+ */
+function buildEmployeeLookup(employees = []) {
   const empByFingerspotPin = new Map()
   const empById = new Map()
   const empByNik = new Map()
   const empByName = new Map()
 
-  employees.forEach((emp) => {
+  for (const emp of employees) {
     if (emp.fingerspotPin && String(emp.fingerspotPin).trim()) {
-      empByFingerspotPin.set(String(emp.fingerspotPin).trim(), emp)
+      const pins = String(emp.fingerspotPin)
+        .split(/[,;|]+/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+      for (const p of pins) {
+        if (!empByFingerspotPin.has(p)) empByFingerspotPin.set(p, emp)
+        if (!empByFingerspotPin.has(p.toLowerCase())) empByFingerspotPin.set(p.toLowerCase(), emp)
+      }
     }
     empById.set(String(emp.id), emp)
     if (emp.nik) empByNik.set(String(emp.nik).trim().toLowerCase(), emp)
     if (emp.name) empByName.set(String(emp.name).trim().toLowerCase(), emp)
-  })
+  }
 
-  // 2. Kelompokkan multi-scan per (PIN, Tanggal)
-  // Menyimpan array item: { time, deviceName, deviceSn, locationLabel }
-  const scanGroups = new Map()
+  return { empByFingerspotPin, empById, empByNik, empByName }
+}
 
-  rawLogs.forEach((item) => {
-    const rawPin = String(item.pin || item.PIN || item.scan_id || item.nik || '').trim()
-    const rawDateStr = String(item.scan_date || item.scanDate || item.waktu || item.timestamp || '').trim()
+/**
+ * Menghasilkan kandidat saran karyawan untuk PIN dari file yang belum cocok otomatis.
+ */
+function suggestEmployeesForUnmatched(pin, fileName, employees = []) {
+  const pinStr = String(pin || '').trim()
+  const nameLower = String(fileName || '').trim().toLowerCase()
+  const nameTokens = nameLower.split(/\s+/).filter((t) => t.length >= 2)
+  const scored = []
 
-    if (!rawPin || !rawDateStr) return
+  for (const emp of employees) {
+    let score = 0
+    const empNik = String(emp.nik || '').trim()
+    const empNameLower = String(emp.name || '').trim().toLowerCase()
 
-    let datePart = ''
-    let timePart = ''
-
-    if (rawDateStr.includes('T')) {
-      const parts = rawDateStr.split('T')
-      datePart = parts[0]
-      timePart = parts[1].slice(0, 5) // HH:MM
-    } else if (rawDateStr.includes(' ')) {
-      const parts = rawDateStr.split(' ')
-      datePart = parts[0]
-      timePart = parts[1].slice(0, 5) // HH:MM
-    } else {
-      datePart = rawDateStr.slice(0, 10)
+    // Deteksi typo 1 digit nol pada NIK panjang di mesin (mis. 2309010013 vs 23090100013)
+    if (pinStr.length >= 8 && empNik.length >= 8) {
+      if (empNik === pinStr) score += 100
+      else if (empNik.slice(0, 6) === pinStr.slice(0, 6) && empNik.slice(-4) === pinStr.slice(-4)) score += 85
+      else if (empNik.includes(pinStr) || pinStr.includes(empNik)) score += 70
     }
 
-    if (datePart.includes('/')) {
-      const segs = datePart.split('/')
-      if (segs[0].length === 2 && segs[2]?.length === 4) {
-        datePart = `${segs[2]}-${segs[1]}-${segs[0]}`
+    if (nameLower && empNameLower) {
+      if (empNameLower === nameLower) score += 90
+      else if (empNameLower.includes(nameLower)) score += 45
+      else if (nameTokens.length > 0) {
+        const matchedTokens = nameTokens.filter((t) => empNameLower.includes(t))
+        if (matchedTokens.length === nameTokens.length) score += 40
+        else if (matchedTokens.length > 0) score += matchedTokens.length * 18
       }
     }
 
-    if (!datePart || !timePart) return
+    if (score >= 30) {
+      scored.push({
+        id: emp.id,
+        name: emp.name,
+        nik: emp.nik,
+        dept: emp.dept,
+        location: emp.location,
+        score,
+      })
+    }
+  }
 
-    const groupKey = `${rawPin}___${datePart}`
-    if (!scanGroups.has(groupKey)) {
-      scanGroups.set(groupKey, {
-        pin: rawPin,
+  return scored.sort((a, b) => b.score - a.score).slice(0, 3)
+}
+
+/**
+ * Menganalisis sumber SN scan terhadap daftar perangkat Fingerspot yang sudah didaftarkan (khususnya mesin Gudang).
+ */
+export function analyzeFingerspotSources(rawLogs = [], registeredDevices = []) {
+  const deviceByKey = new Map()
+  for (const dev of registeredDevices) {
+    const cloudKey = String(dev.cloudId || '').trim().toUpperCase()
+    const snKey = String(dev.deviceSn || '').trim().toUpperCase()
+    if (cloudKey) deviceByKey.set(cloudKey, dev)
+    if (snKey) deviceByKey.set(snKey, dev)
+  }
+
+  const snBuckets = new Map()
+
+  for (const item of rawLogs) {
+    const rawSn = String(item.sn || item.device_sn || 'TANPA-SN').trim() || 'TANPA-SN'
+    const snKey = rawSn.toUpperCase()
+    const matchedDevice = deviceByKey.get(snKey) || null
+    const dt = extractDateTimeParts(item.scan_date || item.scanDate || item.waktu || item.timestamp)
+    const pin = String(item.pin || item.PIN || item.scan_id || item.nik || '').trim()
+
+    if (!snBuckets.has(snKey)) {
+      snBuckets.set(snKey, {
+        sn: rawSn,
+        snKey,
+        isRegistered: Boolean(matchedDevice),
+        isActiveDevice: matchedDevice ? Boolean(matchedDevice.isActive) : false,
+        isGudang: matchedDevice
+          ? /gudang/i.test(`${matchedDevice.locationLabel || ''} ${matchedDevice.deviceName || ''}`)
+          : false,
+        deviceId: matchedDevice?.id || null,
+        deviceName: matchedDevice?.deviceName || item.deviceName || `Mesin Tidak Terdaftar (${rawSn})`,
+        deviceSn: matchedDevice?.deviceSn || rawSn,
+        cloudId: matchedDevice?.cloudId || rawSn,
+        locationLabel: matchedDevice?.locationLabel || item.locationLabel || item.location || 'Belum Terdaftar',
+        totalScans: 0,
+        uniquePins: new Set(),
+        dateMin: null,
+        dateMax: null,
+      })
+    }
+
+    const bucket = snBuckets.get(snKey)
+    bucket.totalScans += 1
+    if (pin) bucket.uniquePins.add(pin)
+    if (dt?.datePart) {
+      if (!bucket.dateMin || dt.datePart < bucket.dateMin) bucket.dateMin = dt.datePart
+      if (!bucket.dateMax || dt.datePart > bucket.dateMax) bucket.dateMax = dt.datePart
+    }
+  }
+
+  // Sertakan mesin terdaftar yang belum punya baris scan di file sebagai referensi visual HR
+  for (const dev of registeredDevices) {
+    const cloudKey = String(dev.cloudId || '').trim().toUpperCase()
+    const snKey = String(dev.deviceSn || '').trim().toUpperCase()
+    if ((cloudKey && snBuckets.has(cloudKey)) || (snKey && snBuckets.has(snKey))) {
+      continue
+    }
+    const primarySn = dev.cloudId || dev.deviceSn || dev.id
+    const primaryKey = String(primarySn).trim().toUpperCase()
+    snBuckets.set(primaryKey, {
+      sn: primarySn,
+      snKey: primaryKey,
+      isRegistered: true,
+      isActiveDevice: Boolean(dev.isActive),
+      isGudang: /gudang/i.test(`${dev.locationLabel || ''} ${dev.deviceName || ''}`),
+      deviceId: dev.id,
+      deviceName: dev.deviceName,
+      deviceSn: dev.deviceSn,
+      cloudId: dev.cloudId,
+      locationLabel: dev.locationLabel || 'Gudang',
+      totalScans: 0,
+      uniquePins: new Set(),
+      dateMin: null,
+      dateMax: null,
+    })
+  }
+
+  return Array.from(snBuckets.values())
+    .map((b) => ({
+      sn: b.sn,
+      isRegistered: b.isRegistered,
+      isActiveDevice: b.isActiveDevice,
+      isGudang: b.isGudang,
+      deviceId: b.deviceId,
+      deviceName: b.deviceName,
+      deviceSn: b.deviceSn,
+      cloudId: b.cloudId,
+      locationLabel: b.locationLabel,
+      totalScans: b.totalScans,
+      uniquePinsCount: b.uniquePins.size,
+      dateMin: b.dateMin,
+      dateMax: b.dateMax,
+    }))
+    .sort((a, b) => {
+      if (a.isRegistered !== b.isRegistered) return a.isRegistered ? -1 : 1
+      return b.totalScans - a.totalScans
+    })
+}
+
+/**
+ * Membangun rencana penggabungan (True Merge Plan) tanpa langsung menulis ke database.
+ * Digunakan bersama oleh Preview Summary (dry-run) dan Commit Merge agar logikanya selalu konsisten 100%.
+ */
+export async function buildFingerspotMergePlan(
+  rawLogs = [],
+  {
+    sourceLabel = 'Mesin Fingerspot',
+    selectedSns = null,
+    gudangOnly = false,
+    pinMappings = {},
+  } = {}
+) {
+  const [employees, registeredDevices] = await Promise.all([
+    prisma.employee.findMany({
+      select: {
+        id: true,
+        nik: true,
+        name: true,
+        fingerspotPin: true,
+        location: true,
+        dept: true,
+        workLocationCode: true,
+      },
+    }),
+    getFingerspotDevices(),
+  ])
+
+  const registeredDevicesPayload = registeredDevices.map((d) => ({
+    id: d.id,
+    deviceName: d.deviceName,
+    deviceSn: d.deviceSn,
+    cloudId: d.cloudId,
+    locationLabel: d.locationLabel,
+    isActive: d.isActive,
+    isGudang: /gudang/i.test(`${d.locationLabel || ''} ${d.deviceName || ''}`),
+  }))
+
+  const deviceSummary = analyzeFingerspotSources(rawLogs, registeredDevices)
+
+  if (!Array.isArray(rawLogs) || rawLogs.length === 0) {
+    return {
+      success: true,
+      registeredDevices: registeredDevicesPayload,
+      deviceSummary,
+      stats: {
+        totalScans: 0,
+        filteredScans: 0,
+        dailyGroups: 0,
+        matchedEmployees: 0,
+        createCount: 0,
+        mergeUpdateCount: 0,
+        unchangedCount: 0,
+        skippedUnmatchedCount: 0,
+      },
+      employeeSummary: [],
+      dailyPreview: [],
+      unmatchedPins: [],
+      mergeOperations: [],
+      errors: [],
+    }
+  }
+
+  // Bangun lookup mesin terdaftar untuk enrich nama & lokasi device
+  const deviceByKey = new Map()
+  const registeredGudangKeys = new Set()
+  for (const dev of registeredDevices) {
+    const cloudKey = String(dev.cloudId || '').trim().toUpperCase()
+    const snKey = String(dev.deviceSn || '').trim().toUpperCase()
+    if (cloudKey) deviceByKey.set(cloudKey, dev)
+    if (snKey) deviceByKey.set(snKey, dev)
+    const isGudang = dev.isActive && /gudang/i.test(`${dev.locationLabel || ''} ${dev.deviceName || ''}`)
+    if (isGudang) {
+      if (cloudKey) registeredGudangKeys.add(cloudKey)
+      if (snKey) registeredGudangKeys.add(snKey)
+    }
+  }
+
+  let allowedSnSet = null
+  if (Array.isArray(selectedSns)) {
+    allowedSnSet = new Set(selectedSns.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean))
+  } else if (gudangOnly && registeredGudangKeys.size > 0) {
+    allowedSnSet = registeredGudangKeys
+  }
+
+  const lookup = buildEmployeeLookup(employees)
+  const normalizedPinMappings = new Map()
+  if (pinMappings && typeof pinMappings === 'object') {
+    for (const [k, v] of Object.entries(pinMappings)) {
+      const empIdNum = Number(v)
+      if (k && Number.isFinite(empIdNum) && empIdNum > 0) {
+        const emp = lookup.empById.get(String(empIdNum))
+        if (emp) normalizedPinMappings.set(String(k).trim(), emp)
+      }
+    }
+  }
+
+  const matchedEmpDateGroups = new Map() // `${emp.id}___${datePart}`
+  const unmatchedMap = new Map() // `${pin}___${sn}`
+  let filteredScans = 0
+  let dateMin = null
+  let dateMax = null
+
+  for (const item of rawLogs) {
+    const rawSn = String(item.sn || item.device_sn || '').trim()
+    const snKey = (rawSn || 'TANPA-SN').toUpperCase()
+
+    if (allowedSnSet && !allowedSnSet.has(snKey)) {
+      continue
+    }
+
+    const rawPin = String(item.pin || item.PIN || item.scan_id || item.nik || '').trim()
+    const itemName = String(item.name || item.nama || '').trim()
+    const dt = extractDateTimeParts(item.scan_date || item.scanDate || item.waktu || item.timestamp)
+    if (!rawPin || !dt) continue
+
+    filteredScans += 1
+    const { datePart, timePart } = dt
+    if (!dateMin || datePart < dateMin) dateMin = datePart
+    if (!dateMax || datePart > dateMax) dateMax = datePart
+
+    // Pencocokan 5-Tier
+    let matchedEmp = null
+    let matchMethod = null
+    if (normalizedPinMappings.has(rawPin)) {
+      matchedEmp = normalizedPinMappings.get(rawPin)
+      matchMethod = 'manual_mapping'
+    } else if (lookup.empByFingerspotPin.has(rawPin) || lookup.empByFingerspotPin.has(rawPin.toLowerCase())) {
+      matchedEmp = lookup.empByFingerspotPin.get(rawPin) || lookup.empByFingerspotPin.get(rawPin.toLowerCase())
+      matchMethod = 'fingerspotPin'
+    } else if (lookup.empById.has(rawPin)) {
+      matchedEmp = lookup.empById.get(rawPin)
+      matchMethod = 'employeeId'
+    } else if (lookup.empByNik.has(rawPin.toLowerCase())) {
+      matchedEmp = lookup.empByNik.get(rawPin.toLowerCase())
+      matchMethod = 'nik'
+    } else if (itemName && lookup.empByName.has(itemName.toLowerCase())) {
+      matchedEmp = lookup.empByName.get(itemName.toLowerCase())
+      matchMethod = 'name'
+    } else if (lookup.empByName.has(rawPin.toLowerCase())) {
+      matchedEmp = lookup.empByName.get(rawPin.toLowerCase())
+      matchMethod = 'name'
+    }
+
+    const matchedDevice = deviceByKey.get(snKey) || null
+    const resolvedDeviceName =
+      matchedDevice?.deviceName ||
+      item.deviceName ||
+      (rawSn ? `Fingerspot (${rawSn})` : 'Fingerspot')
+    const resolvedLocation =
+      matchedDevice?.locationLabel ||
+      item.locationLabel ||
+      item.location ||
+      ''
+
+    if (!matchedEmp) {
+      const umKey = `${rawPin}___${snKey}`
+      if (!unmatchedMap.has(umKey)) {
+        unmatchedMap.set(umKey, {
+          pin: rawPin,
+          name: itemName,
+          sn: rawSn || 'TANPA-SN',
+          deviceName: resolvedDeviceName,
+          scanCount: 0,
+          dates: new Set(),
+          suggestedEmployees: suggestEmployeesForUnmatched(rawPin, itemName, employees),
+        })
+      }
+      const um = unmatchedMap.get(umKey)
+      um.scanCount += 1
+      um.dates.add(datePart)
+      if (!um.name && itemName) um.name = itemName
+      continue
+    }
+
+    const groupKey = `${matchedEmp.id}___${datePart}`
+    if (!matchedEmpDateGroups.has(groupKey)) {
+      matchedEmpDateGroups.set(groupKey, {
+        employee: matchedEmp,
         date: datePart,
+        pinsSeen: new Set(),
+        matchMethod,
         scans: [],
       })
     }
 
-    scanGroups.get(groupKey).scans.push({
+    const grp = matchedEmpDateGroups.get(groupKey)
+    grp.pinsSeen.add(rawPin)
+    grp.scans.push({
       time: timePart,
-      deviceName: item.deviceName || 'Fingerspot',
-      deviceSn: item.sn || item.device_sn || '',
-      locationLabel: item.locationLabel || item.location || '',
+      pin: rawPin,
+      deviceName: resolvedDeviceName,
+      deviceSn: rawSn,
+      locationLabel: resolvedLocation,
     })
-  })
+  }
 
-  let savedCount = 0
-  let matchedCount = 0
-  let skippedCount = 0
+  // Batch fetch existing Attendance records untuk True Merge
+  const uniqueEmpIds = Array.from(new Set(Array.from(matchedEmpDateGroups.values()).map((g) => g.employee.id)))
+  const uniqueDates = Array.from(new Set(Array.from(matchedEmpDateGroups.values()).map((g) => g.date)))
+
+  const existingRows =
+    uniqueEmpIds.length > 0 && uniqueDates.length > 0
+      ? await prisma.attendance.findMany({
+          where: {
+            empId: { in: uniqueEmpIds },
+            date: { in: uniqueDates },
+          },
+        })
+      : []
+
+  const existingByKey = new Map()
+  for (const row of existingRows) {
+    existingByKey.set(`${row.empId}___${row.date}`, row)
+  }
+
+  let createCount = 0
+  let mergeUpdateCount = 0
+  let unchangedCount = 0
+  const mergeOperations = []
+  const dailyPreview = []
+  const employeeSummaryMap = new Map()
   const errors = []
 
-  // 3. Proses tiap kelompok presensi harian
-  for (const [key, group] of scanGroups.entries()) {
-    const { pin, date, scans } = group
+  const sortedGroups = Array.from(matchedEmpDateGroups.values()).sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date)
+    return a.employee.name.localeCompare(b.employee.name)
+  })
 
-    // Urutkan waktu scan harian dari yang paling pagi ke paling malam
+  for (const group of sortedGroups) {
+    const { employee, date, scans, pinsSeen, matchMethod } = group
     scans.sort((a, b) => a.time.localeCompare(b.time))
 
-    const earliestScan = scans[0] // Check-in = scan paling awal
-    const latestScan = scans.length > 1 && scans[scans.length - 1].time !== earliestScan.time
-      ? scans[scans.length - 1]
+    const batchEarliest = scans[0]
+    const batchLatest =
+      scans.length > 1 && scans[scans.length - 1].time !== batchEarliest.time
+        ? scans[scans.length - 1]
+        : null
+
+    const existing = existingByKey.get(`${employee.id}___${date}`) || null
+
+    // Kumpulkan semua waktu valid (existing DB + batch baru) untuk True Merge min/max
+    const existingIn = existing?.checkIn && /^\d{2}:\d{2}/.test(existing.checkIn) ? existing.checkIn.slice(0, 5) : null
+    const existingOut = existing?.checkOut && /^\d{2}:\d{2}/.test(existing.checkOut) ? existing.checkOut.slice(0, 5) : null
+
+    const allTimes = [...scans.map((s) => s.time)]
+    if (existingIn) allTimes.push(existingIn)
+    if (existingOut) allTimes.push(existingOut)
+    allTimes.sort((a, b) => a.localeCompare(b))
+
+    const mergedCheckIn = allTimes[0]
+    const candidateLast = allTimes[allTimes.length - 1]
+    const mergedCheckOut = candidateLast && candidateLast !== mergedCheckIn ? candidateLast : null
+
+    // Pertahankan lokasi sumber pemenang waktu masuk & pulang
+    const batchInLoc = `${batchEarliest.deviceName}${batchEarliest.locationLabel ? ` (${batchEarliest.locationLabel})` : ''}`
+    const batchOutTarget = batchLatest || batchEarliest
+    const batchOutLoc = `${batchOutTarget.deviceName}${batchOutTarget.locationLabel ? ` (${batchOutTarget.locationLabel})` : ''}`
+
+    const existingWonIn = Boolean(existingIn && existingIn <= batchEarliest.time)
+    const existingWonOut = Boolean(
+      mergedCheckOut && existingOut && existingOut >= (batchLatest?.time || batchEarliest.time)
+    )
+
+    const inLocLabel = existingWonIn ? existing.checkInLocation || batchInLoc : batchInLoc
+    const outLocLabel = mergedCheckOut
+      ? existingWonOut
+        ? existing.checkOutLocation || batchOutLoc
+        : batchOutLoc
       : null
 
-    const checkInTime = earliestScan.time
-    const checkOutTime = latestScan ? latestScan.time : null
-
-    // Pencocokan Employee (4-Tier Matching: fingerspotPin -> ID -> NIK -> Name)
-    const matchedEmp =
-      empByFingerspotPin.get(pin) ||
-      empById.get(pin) ||
-      empByNik.get(pin.toLowerCase()) ||
-      empByName.get(pin.toLowerCase()) ||
-      null
-
-    if (!matchedEmp) {
-      errors.push(`PIN/ID "${pin}" pada tanggal ${date} tidak ditemukan di master data Karyawan`)
-      skippedCount++
-      continue
-    }
-
-    matchedCount++
-
-    // 4. Hitung keterlambatan & denda
     const penaltyCalc = await calculateAttendancePenalty({
-      clockInTime: checkInTime,
+      clockInTime: mergedCheckIn,
       date,
-      locationCode: matchedEmp.workLocationCode || 'gudang',
-      locationName: matchedEmp.location || 'Gudang',
-      deptName: matchedEmp.dept || 'Fullfilment',
+      locationCode: employee.workLocationCode || 'gudang',
+      locationName: employee.location || 'Gudang',
+      deptName: employee.dept || 'Fullfilment',
     })
 
     const finalStatus = penaltyCalc.status || 'Present'
     const finalLateMin = penaltyCalc.lateMinutes || 0
     const finalPenalty = penaltyCalc.penaltyAmount || 0
 
-    // Keterangan lokasi check-in & check-out berdasarkan perangkat
-    const inLocLabel = earliestScan.deviceName
-      ? `${earliestScan.deviceName}${earliestScan.locationLabel ? ` (${earliestScan.locationLabel})` : ''}`
-      : sourceLabel
+    let actionType = 'CREATE'
+    if (existing) {
+      if (existingIn === mergedCheckIn && (existingOut || null) === (mergedCheckOut || null)) {
+        actionType = 'UNCHANGED'
+      } else if (existingIn === mergedCheckIn && !existingOut && mergedCheckOut) {
+        actionType = 'MERGE_ADD_OUT'
+      } else {
+        actionType = 'MERGE_UPDATE'
+      }
+    }
 
-    const outLocLabel = latestScan?.deviceName
-      ? `${latestScan.deviceName}${latestScan.locationLabel ? ` (${latestScan.locationLabel})` : ''}`
-      : checkOutTime ? inLocLabel : null
+    if (actionType === 'CREATE') createCount += 1
+    else if (actionType === 'UNCHANGED') unchangedCount += 1
+    else mergeUpdateCount += 1
 
-    // Catatan rinci (termasuk conflict resolution antar mesin)
+    const deviceList = Array.from(new Set(scans.map((s) => s.deviceName)))
     let finalNote = penaltyCalc.penaltyLabel
-      ? `${penaltyCalc.penaltyLabel} | Fingerspot`
-      : 'Sync Otomatis Fingerspot'
-
-    if (earliestScan.deviceName) {
-      finalNote += ` [Masuk: ${earliestScan.deviceName} (${checkInTime})]`
-    }
-    if (latestScan && latestScan.deviceName) {
-      finalNote += ` [Pulang: ${latestScan.deviceName} (${checkOutTime})]`
+      ? `${penaltyCalc.penaltyLabel} | ${sourceLabel}`
+      : `Merge ${sourceLabel}`
+    finalNote += ` [Masuk: ${existingWonIn ? existing.checkInLocation || 'DB' : batchEarliest.deviceName} (${mergedCheckIn})]`
+    if (mergedCheckOut) {
+      finalNote += ` [Pulang: ${existingWonOut ? existing.checkOutLocation || 'DB' : batchOutTarget.deviceName} (${mergedCheckOut})]`
     }
 
-    // 5. Upsert ke database Attendance
+    mergeOperations.push({
+      actionType,
+      empId: employee.id,
+      empName: employee.name,
+      date,
+      checkIn: mergedCheckIn,
+      checkOut: mergedCheckOut,
+      status: finalStatus,
+      lateMinutes: finalLateMin,
+      penaltyAmount: finalPenalty,
+      checkInLocation: inLocLabel,
+      checkOutLocation: outLocLabel,
+      note: finalNote,
+    })
+
+    dailyPreview.push({
+      empId: employee.id,
+      empName: employee.name,
+      empNik: employee.nik,
+      dept: employee.dept,
+      date,
+      pins: Array.from(pinsSeen),
+      matchMethod,
+      devices: deviceList,
+      scansCount: scans.length,
+      existingCheckIn: existingIn,
+      existingCheckOut: existingOut,
+      fileEarliest: batchEarliest.time,
+      fileLatest: batchLatest ? batchLatest.time : null,
+      mergedCheckIn,
+      mergedCheckOut,
+      status: finalStatus,
+      lateMinutes: finalLateMin,
+      actionType,
+    })
+
+    if (!employeeSummaryMap.has(employee.id)) {
+      employeeSummaryMap.set(employee.id, {
+        empId: employee.id,
+        empName: employee.name,
+        empNik: employee.nik,
+        dept: employee.dept,
+        location: employee.location,
+        pins: new Set(),
+        matchMethod,
+        devices: new Set(),
+        totalScans: 0,
+        totalDays: 0,
+        createDays: 0,
+        mergeDays: 0,
+        unchangedDays: 0,
+        lateDays: 0,
+        dateMin: date,
+        dateMax: date,
+      })
+    }
+    const empSum = employeeSummaryMap.get(employee.id)
+    pinsSeen.forEach((p) => empSum.pins.add(p))
+    deviceList.forEach((d) => empSum.devices.add(d))
+    empSum.totalScans += scans.length
+    empSum.totalDays += 1
+    if (actionType === 'CREATE') empSum.createDays += 1
+    else if (actionType === 'UNCHANGED') empSum.unchangedDays += 1
+    else empSum.mergeDays += 1
+    if (finalStatus === 'Late') empSum.lateDays += 1
+    if (date < empSum.dateMin) empSum.dateMin = date
+    if (date > empSum.dateMax) empSum.dateMax = date
+  }
+
+  const unmatchedPins = Array.from(unmatchedMap.values())
+    .map((u) => {
+      errors.push(`PIN/ID "${u.pin}" (${u.name || '-'}) pada mesin ${u.deviceName} belum cocok di master Karyawan (${u.scanCount} scan)`)
+      return {
+        pin: u.pin,
+        name: u.name,
+        sn: u.sn,
+        deviceName: u.deviceName,
+        scanCount: u.scanCount,
+        daysCount: u.dates.size,
+        suggestedEmployees: u.suggestedEmployees,
+      }
+    })
+    .sort((a, b) => b.scanCount - a.scanCount)
+
+  const skippedUnmatchedCount = unmatchedPins.reduce((acc, u) => acc + u.daysCount, 0)
+
+  const employeeSummary = Array.from(employeeSummaryMap.values())
+    .map((e) => ({
+      ...e,
+      pins: Array.from(e.pins),
+      devices: Array.from(e.devices),
+    }))
+    .sort((a, b) => a.empName.localeCompare(b.empName))
+
+  return {
+    success: true,
+    registeredDevices: registeredDevicesPayload,
+    deviceSummary,
+    dateRange: { min: dateMin, max: dateMax },
+    stats: {
+      totalScans: rawLogs.length,
+      filteredScans,
+      dailyGroups: matchedEmpDateGroups.size,
+      matchedEmployees: employeeSummary.length,
+      createCount,
+      mergeUpdateCount,
+      unchangedCount,
+      skippedUnmatchedCount,
+      unmatchedPinsCount: unmatchedPins.length,
+    },
+    employeeSummary,
+    dailyPreview,
+    unmatchedPins,
+    mergeOperations,
+    errors,
+  }
+}
+
+/**
+ * Menghasilkan summary data & pratinjau merge sebelum benar-benar menulis ke DB Attendance.
+ */
+export async function previewFingerspotMerge(rawLogs = [], options = {}) {
+  const plan = await buildFingerspotMergePlan(rawLogs, options)
+  const { mergeOperations, ...summary } = plan
+  return {
+    ...summary,
+    message: `Summary siap: ${plan.stats.dailyGroups} entri harian dari ${plan.stats.matchedEmployees} karyawan (${plan.stats.createCount} baru, ${plan.stats.mergeUpdateCount} merge dengan DB, ${plan.stats.unchangedCount} sama).`,
+  }
+}
+
+/**
+ * Memproses dan melakukan True Merge log scan menjadi presensi harian karyawan di DB Attendance.
+ */
+export async function processFingerspotLogs(
+  rawLogs = [],
+  {
+    sourceLabel = 'Mesin Fingerspot (API)',
+    selectedSns = null,
+    gudangOnly = false,
+    pinMappings = {},
+  } = {}
+) {
+  if (!Array.isArray(rawLogs) || rawLogs.length === 0) {
+    return {
+      success: true,
+      totalFetched: 0,
+      processed: 0,
+      savedCount: 0,
+      createdCount: 0,
+      mergedUpdatedCount: 0,
+      unchangedCount: 0,
+      matchedCount: 0,
+      skippedCount: 0,
+      errors: [],
+      message: 'Tidak ada log scan untuk diproses',
+    }
+  }
+
+  const plan = await buildFingerspotMergePlan(rawLogs, {
+    sourceLabel,
+    selectedSns,
+    gudangOnly,
+    pinMappings,
+  })
+
+  let createdSaved = 0
+  let mergedSaved = 0
+  const errors = [...plan.errors]
+
+  for (const op of plan.mergeOperations) {
+    if (op.actionType === 'UNCHANGED') continue
+
     try {
       await prisma.attendance.upsert({
         where: {
           empId_date: {
-            empId: matchedEmp.id,
-            date,
+            empId: op.empId,
+            date: op.date,
           },
         },
         create: {
-          empId: matchedEmp.id,
-          date,
-          checkIn: checkInTime,
-          checkOut: checkOutTime,
-          status: finalStatus,
-          lateMinutes: finalLateMin,
-          penaltyAmount: finalPenalty,
-          checkInLocation: inLocLabel,
-          checkOutLocation: outLocLabel,
+          empId: op.empId,
+          date: op.date,
+          checkIn: op.checkIn,
+          checkOut: op.checkOut,
+          status: op.status,
+          lateMinutes: op.lateMinutes,
+          penaltyAmount: op.penaltyAmount,
+          checkInLocation: op.checkInLocation,
+          checkOutLocation: op.checkOutLocation,
           isWithinRadius: true,
-          note: finalNote,
+          note: op.note,
         },
         update: {
-          checkIn: checkInTime || undefined,
-          checkOut: checkOutTime || undefined,
-          status: finalStatus,
-          lateMinutes: finalLateMin,
-          penaltyAmount: finalPenalty,
-          checkInLocation: inLocLabel,
-          checkOutLocation: outLocLabel || undefined,
-          note: finalNote,
+          checkIn: op.checkIn || undefined,
+          checkOut: op.checkOut || undefined,
+          status: op.status,
+          lateMinutes: op.lateMinutes,
+          penaltyAmount: op.penaltyAmount,
+          checkInLocation: op.checkInLocation,
+          checkOutLocation: op.checkOutLocation || undefined,
+          note: op.note,
         },
       })
-      savedCount++
+      if (op.actionType === 'CREATE') createdSaved += 1
+      else mergedSaved += 1
     } catch (err) {
-      console.error(`Failed to upsert attendance for emp ${matchedEmp.id} on ${date}:`, err)
-      errors.push(`Gagal menyimpan presensi ${matchedEmp.name} (${date}): ${err.message}`)
+      console.error(`Failed to upsert attendance for emp ${op.empId} on ${op.date}:`, err)
+      errors.push(`Gagal menyimpan presensi ${op.empName} (${op.date}): ${err.message}`)
     }
   }
+
+  const savedCount = createdSaved + mergedSaved
 
   return {
     success: true,
     totalFetched: rawLogs.length,
-    groupedRecords: scanGroups.size,
-    matchedCount,
+    filteredScans: plan.stats.filteredScans,
+    groupedRecords: plan.stats.dailyGroups,
+    matchedCount: plan.stats.dailyGroups,
     savedCount,
-    skippedCount,
+    createdCount: createdSaved,
+    mergedUpdatedCount: mergedSaved,
+    unchangedCount: plan.stats.unchangedCount,
+    skippedCount: plan.stats.skippedUnmatchedCount,
+    unmatchedPins: plan.unmatchedPins,
+    deviceSummary: plan.deviceSummary,
+    stats: plan.stats,
     errors,
-    message: `Berhasil memproses ${savedCount} presensi karyawan dari ${rawLogs.length} scan log Fingerspot (${scanGroups.size} entri harian).`,
+    message: `Berhasil merge ${savedCount} presensi (${createdSaved} baru, ${mergedSaved} diperbarui/digabung, ${plan.stats.unchangedCount} sudah sama) dari ${plan.stats.filteredScans} scan log.`,
   }
 }
 
