@@ -516,19 +516,25 @@ export default function HRAttendancePage() {
         return
       }
 
-      // Default pilih SN mesin Gudang yang sudah didaftarkan & aktif (jika ada di dalam file)
-      const registeredKeys = new Set()
-      devicesList
-        .filter((d) => d.isActive)
-        .forEach((d) => {
-          if (d.cloudId) registeredKeys.add(String(d.cloudId).trim().toUpperCase())
-          if (d.deviceSn) registeredKeys.add(String(d.deviceSn).trim().toUpperCase())
+      // Default pilih SN mesin Gudang yang sudah didaftarkan (prioritas aktif, fallback ke semua mesin terdaftar)
+      const activeRegisteredKeys = new Set()
+      const allRegisteredKeys = new Set()
+      devicesList.forEach((d) => {
+        const keys = [d.cloudId, d.deviceSn].map((v) => String(v || '').trim().toUpperCase()).filter(Boolean)
+        keys.forEach((k) => {
+          allRegisteredKeys.add(k)
+          if (d.isActive) activeRegisteredKeys.add(k)
         })
+      })
 
       const fileSns = Array.from(
         new Set(normalized.map((l) => String(l.sn || l.device_sn || '').trim()).filter(Boolean))
       )
-      const matchedRegisteredSns = fileSns.filter((sn) => registeredKeys.has(sn.toUpperCase()))
+      const matchedActiveSns = fileSns.filter((sn) => activeRegisteredKeys.has(sn.toUpperCase()))
+      const matchedRegisteredSns =
+        matchedActiveSns.length > 0
+          ? matchedActiveSns
+          : fileSns.filter((sn) => allRegisteredKeys.has(sn.toUpperCase()))
       const initialSelectedSns = matchedRegisteredSns.length > 0 ? matchedRegisteredSns : fileSns
 
       setUploadSelectedSns(initialSelectedSns)
@@ -3373,7 +3379,7 @@ export default function HRAttendancePage() {
                   <span className="text-[10px] text-emerald-700 font-semibold">
                     {loadingRegisteredDevices
                       ? 'Memuat daftar mesin...'
-                      : `${registeredDevices.filter((d) => d.isActive).length} mesin aktif`}
+                      : `${registeredDevices.length} mesin terdaftar (${registeredDevices.filter((d) => d.isActive).length} sync API aktif)`}
                   </span>
                 </div>
                 {registeredDevices.length === 0 && !loadingRegisteredDevices ? (
