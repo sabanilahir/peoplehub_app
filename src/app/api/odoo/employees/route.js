@@ -433,22 +433,59 @@ export async function GET(request) {
       const empKtp = cleanStr(emp.identification_id)
       const empName = cleanStr(emp.name)
 
-      // Match order: odoo_id -> barcode (NIK) -> KTP -> email -> name
-      let existing = await prisma.employee.findFirst({ where: { odoo_id: String(emp.id) } })
+      // Match order:
+      // 1. Exact odoo_id match (paling akurat, kecuali akun internal fallback yang tidak boleh dibajak)
+      // 2. Exact barcode/NIK match pada non-fallback yang belum terikat ke odoo_id lain
+      // 3. Fallback KTP / Email / Name HANYA untuk record non-fallback yang belum punya odoo_id (cegah menimpa akun internal atau karyawan Odoo lain)
+      const notFallbackFilter = {
+        AND: [
+          { OR: [{ imported_from: null }, { imported_from: { not: 'fallback' } }] },
+          { NOT: { nik: { startsWith: 'EMP-' } } },
+        ],
+      }
+
+      let existing = await prisma.employee.findFirst({
+        where: {
+          odoo_id: String(emp.id),
+          ...notFallbackFilter,
+        },
+      })
       if (!existing && odooBarcode) {
-        existing = await prisma.employee.findFirst({ where: { nik: odooBarcode } })
+        existing = await prisma.employee.findFirst({
+          where: {
+            nik: odooBarcode,
+            AND: [
+              ...notFallbackFilter.AND,
+              { OR: [{ odoo_id: null }, { odoo_id: String(emp.id) }] },
+            ],
+          },
+        })
       }
       if (!existing && empKtp && empKtp !== "0") {
-        existing = await prisma.employee.findFirst({ where: { ktp: empKtp } })
+        existing = await prisma.employee.findFirst({
+          where: {
+            ktp: empKtp,
+            odoo_id: null,
+            ...notFallbackFilter,
+          },
+        })
       }
       if (!existing && email && email !== "0" && email.includes("@")) {
         existing = await prisma.employee.findFirst({
-          where: { email: { equals: email, mode: "insensitive" } }
+          where: {
+            email: { equals: email, mode: "insensitive" },
+            odoo_id: null,
+            ...notFallbackFilter,
+          },
         })
       }
       if (!existing && empName) {
         existing = await prisma.employee.findFirst({
-          where: { name: { equals: empName, mode: "insensitive" } }
+          where: {
+            name: { equals: empName, mode: "insensitive" },
+            odoo_id: null,
+            ...notFallbackFilter,
+          },
         })
       }
 
